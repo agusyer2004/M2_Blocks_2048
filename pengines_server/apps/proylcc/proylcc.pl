@@ -4,13 +4,15 @@
 		shoot/5	
 	]).
 
-%randomBlock(Grid, Block) 
+%randomBlock(+Grid, -Block) 
+
 randomBlock(Grid, Block) :-
     maxBlock(Grid,Max),
     allowed_range(Max, Range),
     random_member(Block, Range).
 
 % allowed_range(+Max, -Range)
+
 allowed_range(Max, Range) :-
     ( Max < 16    -> Range = [2,4,8]
     ; Max < 32    -> Range = [2,4,8,16]
