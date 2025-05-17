@@ -4,21 +4,42 @@
 		shoot/5	
 	]).
 
-/**
- * randomBlock(+Grid, -Block)
- */
+%randomBlock(Grid, Block) 
+randomBlock(Grid, Block) :-
+    maxBlock(Grid,Max),
+    allowed_range(Max, Range),
+    random_member(Block, Range).
 
-randomBlock([
-	4,2,8,64,32,
-	2,-,-,4,16,
-	-,-,-,-,2,
-	-,-,-,-,16,
-	-,-,-,-,2,
-	-,-,-,-,-,
-	-,-,-,-,-
-], 2).
+% allowed_range(+Max, -Range)
+allowed_range(Max, Range) :-
+    ( Max < 16    -> Range = [2,4,8]
+    ; Max < 32    -> Range = [2,4,8,16]
+    ; Max < 64    -> Range = [2,4,8,16,32]
+    ; Max < 128   -> Range = [2,4,8,16,32,64]
+    ; Max < 1024  -> Range = [2,4,8,16,32,64,128,256,512]
+    ; Max < 2048  -> Range = [4,8,16,32,64,128,256,512,1024]
+    ; Max < 4096  -> Range = [8,16,32,64,128,256,512,1024,2048]
+    ; Max < 16384 -> Range = [16,32,64,128,256,512,1024,2048,4096,8192]
+    ;               Range = [32,64,128,256,512,1024,2048,4096,8192,16384]
+    ).
 
-randomBlock(_Grid, 4).
+
+%maxBlock(+Grid, -Max)
+
+maxBlock(List, Max) :-
+    exclude(=( - ), List, OnlyNumbers),
+    ( OnlyNumbers = [] -> Max = 0
+    ; maxBlock_aux(OnlyNumbers, Max)
+    ).
+
+maxBlock_aux([H|T], Max) :- maxBlock_aux(T, H, Max).
+maxBlock_aux([], Max, Max).
+maxBlock_aux([H|T], Acc, Max) :-
+    H > Acc, !,
+    maxBlock_aux(T, H, Max).
+maxBlock_aux([H|T], Acc, Max) :-
+    H =< Acc,
+    maxBlock_aux(T, Acc, Max).
 
 /**
  * shoot(+Block, +Column, +Grid, +NumOfColumns, -Effects) 
@@ -223,37 +244,5 @@ shoot(2, 4,
 			-,-,-,-,-,
 			-,-,-,-,-
 		], [newBlock(16)])
-	]
-).
-
-shoot(2, 5, 
-	[
-		4,2,8,64,32,
-		2,-,-,4,16,
-		-,-,-,-,2,
-		-,-,-,-,16,
-		-,-,-,-,2,
-		-,-,-,-,-,
-		-,-,-,-,-
-	], 5,
-	[
-		effect([
-			4,2,8,64,32,
-			2,-,-,4,16,
-			-,-,-,-,2,
-			-,-,-,-,16,
-			-,-,-,-,2,
-			-,-,-,-,2,
-			-,-,-,-,-
-		], []),
-		effect([
-			4,2,8,64,32,
-			2,-,-,4,16,
-			-,-,-,-,2,
-			-,-,-,-,16,
-			-,-,-,-,4,
-			-,-,-,-,-,
-			-,-,-,-,-
-		], [newBlock(4)])
 	]
 ).
