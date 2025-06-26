@@ -164,7 +164,7 @@ function Game() {
       const timerId = window.setTimeout(() => {
         setComboMessage(null);
         setComboTimer(null);
-      }, 3000);
+      }, 2000);
       
       setComboTimer(timerId);
     }
@@ -226,17 +226,17 @@ function Game() {
       />
       
       <div className='footer'>
-        <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
-          <div className='blockShoot'>
-            <Block value={shootBlock!} position={[0, 0]} />
-          </div>
-          {showNextBlock && nextBlock && (
-            <div className='blockShoot'>
-              <Block value={nextBlock} position={[0, 0]} />
-            </div>
-          )}
-        </div>
-        <div className='footer-buttons'>
+  <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
+    <div className='blockShoot'>
+      <Block value={shootBlock!} position={[0, 0]} />
+    </div>
+    {showNextBlock && nextBlock && (
+      <div className='blockShoot'>
+        <Block value={nextBlock} position={[0, 0]} />
+      </div>
+    )}
+  </div>
+  <div className='footer-buttons'>
           <button 
             className='footer-button'
             onClick={handleHintClick}
