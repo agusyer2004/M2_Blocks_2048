@@ -18,28 +18,30 @@ interface NewBlockTerm extends PrologTerm {
 
 function Game() {
 
-  // State
   const [pengine, setPengine] = useState<any>(null);
   const [grid, setGrid] = useState<Grid | null>(null);
   const [numOfColumns, setNumOfColumns] = useState<number | null>(null);
   const [score, setScore] = useState<number>(0);
   const [shootBlock, setShootBlock] = useState<number | null>(null);
+  const [nextBlock, setNextBlock] = useState<number | null>(null);
+  const [showNextBlock, setShowNextBlock] = useState<boolean>(false);
+  const [nextBlockTimer, setNextBlockTimer] = useState<number | null>(null);
+  const [comboMessage, setComboMessage] = useState<string | null>(null);
+  const [comboTimer, setComboTimer] = useState<number | null>(null);
   const [waiting, setWaiting] = useState<boolean>(false);
 
   useEffect(() => {
-    // This is executed just once, after the first render.
     connectToPenginesServer();
   }, []);
 
   useEffect(() => {
     if (pengine) {
-      // This is executed after pengine was set.
       initGame();
     }
   }, [pengine]);
 
   async function connectToPenginesServer() {
-    setPengine(await PengineClient.create()); // Await until the server is initialized
+    setPengine(await PengineClient.create()); 
   }
 
   async function initGame() {
@@ -48,27 +50,48 @@ function Game() {
     setGrid(response['Grid']);
     setShootBlock(response['Block']);
     setNumOfColumns(response['NumOfColumns']);
+    
+    // Generar el próximo bloque también
+    await generateNextBlock(response['Grid']);
   }
 
-  /**
-   * Called when the player clicks on a lane.
-   */
+  async function generateNextBlock(currentGrid: Grid) {
+    const gridS = JSON.stringify(currentGrid).replace(/"/g, '');
+    const queryS = `randomBlock(${gridS}, Block)`;
+    const response = await pengine!.query(queryS);
+    if (response) {
+      setNextBlock(response['Block']);
+    }
+  }
+
   async function handleLaneClick(lane: number) {
-    // No effect if waiting.
     if (waiting) {
       return;
     }
-    /*
-    Build Prolog query, which will be something like:
-    shoot(2, 2, [4,2,8,64,32,2,-,-,4,16,-,-,-,-,2,-,-,-,-,16,-,-,-,-,2,-,-,-,-,-,-,-,-,-,-], 5, Effects), last(Effects, effect(RGrid,_)), randomBlock(RGrid, Block).
-    */
+  
     const gridS = JSON.stringify(grid).replace(/"/g, '');
-    const queryS = `shoot(${shootBlock}, ${lane}, ${gridS}, ${numOfColumns}, Effects), last(Effects, effect(RGrid,_)), randomBlock(RGrid, Block)`;
+    const queryS = `shootWithCombo(${shootBlock}, ${lane}, ${gridS}, ${numOfColumns}, Effects, TotalCombo)`;
     setWaiting(true);
     const response = await pengine.query(queryS);    
     if (response) {      
-      animateEffect(response['Effects']);
-      setShootBlock(response['Block']);
+      // Animar efectos primero
+      await animateEffect(response['Effects']);
+      
+      // Mostrar mensaje de combo DESPUÉS de las animaciones
+      if (response['TotalCombo'] && response['TotalCombo'] > 0) {
+        showComboMessage(response['TotalCombo']);
+      }
+      
+      // El próximo bloque se convierte en el bloque actual
+      setShootBlock(nextBlock);
+      
+      // Obtener la grilla final de los efectos
+      const effects = response['Effects'];
+      const lastEffect = effects[effects.length - 1];
+      const finalGrid = lastEffect.args[0];
+      
+      // Generar un nuevo próximo bloque basado en la grilla final
+      await generateNextBlock(finalGrid);
     } else {
       setWaiting(false);
     }
@@ -88,6 +111,10 @@ function Game() {
         case 'newBlock':
           setScore(score => score + args[0]);
           break;
+        case 'combo':
+          const [comboValue, patternCount] = args;
+          console.log(`¡Combo x${comboValue}! (${patternCount} patrones)`);
+          break;
         default:
           break;
       }
@@ -101,6 +128,55 @@ function Game() {
     animateEffect(restRGrids);
   }
 
+  function showComboMessage(totalCombo: number) {
+    // Limpiar timer anterior si existe
+    if (comboTimer) {
+      clearTimeout(comboTimer);
+    }
+
+    // Mostrar mensaje de combo
+    setComboMessage(`¡COMBO x${totalCombo}!`);
+    
+    // Ocultar mensaje después de 3 segundos
+    const timerId = window.setTimeout(() => {
+      setComboMessage(null);
+      setComboTimer(null);
+    }, 3000);
+    
+    setComboTimer(timerId);
+  }
+
+  function handleHintClick() {
+    console.log('Hint clicked');
+    // Aquí puedes implementar la lógica del hint
+  }
+
+  function handleNextBlockClick() {
+    if (nextBlockTimer) return; // Si ya hay un timer activo, no hacer nada
+    
+    setShowNextBlock(true);
+    
+    // Configurar timer para ocultar después de 10 segundos
+    const timerId = window.setTimeout(() => {
+      setShowNextBlock(false);
+      setNextBlockTimer(null);
+    }, 10000);
+    
+    setNextBlockTimer(timerId);
+  }
+
+  // Cleanup del timer cuando el componente se desmonta
+  useEffect(() => {
+    return () => {
+      if (nextBlockTimer) {
+        clearTimeout(nextBlockTimer);
+      }
+      if (comboTimer) {
+        clearTimeout(comboTimer);
+      }
+    };
+  }, [nextBlockTimer, comboTimer]);
+
   if (grid === null) {
     return null;
   }
@@ -109,14 +185,50 @@ function Game() {
       <div className="header">
         <div className="score">{score}</div>
       </div>
+      
+      {/* Mensaje de combo */}
+      {comboMessage && (
+        <div className="combo-message">
+          {comboMessage}
+        </div>
+      )}
+      
       <Board
         grid={grid}
         numOfColumns={numOfColumns!}
         onLaneClick={handleLaneClick}
       />
       <div className='footer'>
-        <div className='blockShoot'>
-          <Block value={shootBlock!} position={[0, 0]} />
+        <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
+          <div className='blockShoot'>
+            <Block value={shootBlock!} position={[0, 0]} />
+          </div>
+          {showNextBlock && nextBlock && (
+            <div className='blockShoot'>
+              <Block value={nextBlock} position={[0, 0]} />
+            </div>
+          )}
+        </div>
+        <div className='footer-buttons'>
+          <button 
+            className='footer-button'
+            onClick={handleHintClick}
+          >
+            👁️ Hint
+          </button>
+          <button 
+            className='footer-button'
+            onClick={handleNextBlockClick}
+            disabled={!!nextBlockTimer}
+            style={{ 
+              backgroundColor: nextBlockTimer ? 'rgb(60, 60, 60)' : (showNextBlock ? 'rgb(50, 50, 54)' : 'rgb(28 28 30)'),
+              borderColor: nextBlockTimer ? '#666' : (showNextBlock ? '#ff6b81' : 'purple'),
+              cursor: nextBlockTimer ? 'not-allowed' : 'pointer',
+              opacity: nextBlockTimer ? 0.6 : 1
+            }}
+          >
+            ❓ Next Block
+          </button>
         </div>
       </div>
     </div>

@@ -1,6 +1,55 @@
 body {
   font: 14px "Century Gothic", Futura, sans-serif;
   margin: 0;
+  background: #0c0016;  
+}
+
+html {
+  background: #000000;  
+}
+
+.footer {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-top: 1px solid purple;
+  padding: 15px;
+  background: black;
+}
+
+.blockShoot {
+  width: 70px;
+  height: 70px;
+  display: flex;
+  border-radius: 10px;
+  border: 2px solid purple;
+  padding: 5px;
+  margin-bottom: 15px;
+}
+
+.blockShoot>div {
+  flex-grow: 1;
+}
+
+.footer-buttons {
+  display: flex;
+  gap: 15px;
+}
+
+.footer-button {
+  padding: 10px 20px;
+  background: rgb(28 28 30);
+  color: purple;
+  border: 2px solid purple;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 14px;
+  font-family: "Century Gothic", Futura, sans-serif;
+}
+
+.footer-button:hover {
+  background: rgb(50, 50, 54);
 }
 
 .game {
@@ -8,10 +57,15 @@ body {
   flex-direction: column;
   align-items: center;
   background: black;
+  border: 15px solid #0d0018;
+  margin: 15px;
+  border-radius: 10px;
+  min-height: calc(100vh - 20px);
+  box-sizing: border-box;
 }
 
 .header {
-  border-bottom: 1px solid lightgray;
+  border-bottom: 1px solid purple;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -19,9 +73,10 @@ body {
 }
 
 .score {
-  margin: 10px;
+  margin: 20px;
   font-size: 25px;
   color: white;
+  font-weight: bold;
 }
 
 .board {
@@ -35,6 +90,7 @@ body {
   row-gap: 5px;
   column-gap: 5px;
   border-radius: 5px;
+
 }
 
 .block {
@@ -45,6 +101,7 @@ body {
   font-size: 25px;
   color: white;
   font-family: Arial, Helvetica, sans-serif;
+  border: 4px solid; /* Sin color específico, se toma del style */
 }
 
 .lane {
@@ -54,15 +111,37 @@ body {
 }
 
 .lane:hover {
-  background: rgb(50, 50, 54);
+  background: rgb(49, 32, 46);
 }
 
 .footer {
   align-self: stretch;
   display: flex;
-  justify-content: center;
-  border-top: 1px solid lightgray;
-  padding: 5px;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid purple;
+  padding: 40px 20px;
+  background: rgb(0, 0, 0);
+}
+
+.footer-buttons {
+  display: flex;
+  gap: 15px;
+}
+
+.footer-button {
+  padding: 15px 20px;
+  background: rgb(28 28 30);
+  color: purple;
+  border: 2px solid purple;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 20px;
+  font-family: "Century Gothic", Futura, sans-serif;
+}
+
+.footer-button:hover {
+  background: rgb(50, 50, 54);
 }
 
 .blockShoot {
@@ -70,7 +149,7 @@ body {
   height: 70px;
   display: flex;
   border-radius: 10px;
-  border: 2px solid white;
+  border: 2px solid purple;
   padding: 5px;
 }
 
