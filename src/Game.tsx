@@ -17,7 +17,6 @@ interface NewBlockTerm extends PrologTerm {
 }
 
 function Game() {
-
   const [pengine, setPengine] = useState<any>(null);
   const [grid, setGrid] = useState<Grid | null>(null);
   const [numOfColumns, setNumOfColumns] = useState<number | null>(null);
@@ -26,6 +25,7 @@ function Game() {
   const [nextBlock, setNextBlock] = useState<number | null>(null);
   const [showNextBlock, setShowNextBlock] = useState<boolean>(false);
   const [nextBlockTimer, setNextBlockTimer] = useState<number | null>(null);
+  const [nextBlockTimeLeft, setNextBlockTimeLeft] = useState<number>(0);
   const [comboMessage, setComboMessage] = useState<string | null>(null);
   const [comboTimer, setComboTimer] = useState<number | null>(null);
   const [waiting, setWaiting] = useState<boolean>(false);
@@ -39,6 +39,18 @@ function Game() {
       initGame();
     }
   }, [pengine]);
+
+  // Cleanup del timer cuando el componente se desmonta
+  useEffect(() => {
+    return () => {
+      if (nextBlockTimer) {
+        window.clearInterval(nextBlockTimer);
+      }
+      if (comboTimer) {
+        window.clearTimeout(comboTimer);
+      }
+    };
+  }, [nextBlockTimer, comboTimer]);
 
   async function connectToPenginesServer() {
     setPengine(await PengineClient.create()); 
@@ -77,8 +89,8 @@ function Game() {
       // Animar efectos primero
       await animateEffect(response['Effects']);
       
-      // Mostrar mensaje de combo DESPUÉS de las animaciones
-      if (response['TotalCombo'] && response['TotalCombo'] > 0) {
+      // Mostrar mensaje de combo si es mayor a x1
+      if (response['TotalCombo'] && response['TotalCombo'] > 1) {
         showComboMessage(response['TotalCombo']);
       }
       
@@ -97,14 +109,16 @@ function Game() {
     }
   }
   
-  /**
-   * Displays each grid of the sequence as the current grid in 1sec intervals, and considers the other effect information.
-   * @param effects The list of effects to be animated.
-   */
-  async function animateEffect(effects: EffectTerm[]) {
+  async function animateEffect(effects: EffectTerm[]): Promise<void> {
+    if (effects.length === 0) {
+      setWaiting(false);
+      return Promise.resolve();
+    }
+
     const effect = effects[0];    
     const [effectGrid, effectInfo] = effect.args;
     setGrid(effectGrid);
+    
     effectInfo.forEach((effectInfoItem) => {
       const { functor, args } = effectInfoItem;
       switch (functor) {
@@ -112,30 +126,43 @@ function Game() {
           setScore(score => score + args[0]);
           break;
         case 'combo':
-          const [comboValue, patternCount] = args;
-          console.log(`¡Combo x${comboValue}! (${patternCount} patrones)`);
+          const [comboMultiplier, patternCount] = args;
+          if (comboMultiplier > 1) {
+            console.log(`¡COMBO x${comboMultiplier}! (${patternCount} patrones simultáneos)`);
+          }
+          break;
+        case 'blocksCreated':
+          const blocksCreated = args[0];
+          console.log(`¡${blocksCreated} bloques creados en este paso!`);
+          break;
+        case 'combinations':
+          const combinationCount = args[0];
+          console.log(`¡${combinationCount} combinaciones en este paso!`);
           break;
         default:
           break;
       }
     });
-    const restRGrids = effects.slice(1);
-    if (restRGrids.length === 0) {
+    
+    const restEffects = effects.slice(1);
+    if (restEffects.length === 0) {
       setWaiting(false);
-      return;
+      return Promise.resolve();
     }
+    
     await delay(1000);
-    animateEffect(restRGrids);
+    return animateEffect(restEffects);
   }
 
-  function showComboMessage(totalCombo: number) {
+  function showComboMessage(comboMultiplier: number) {
     // Limpiar timer anterior si existe
     if (comboTimer) {
-      clearTimeout(comboTimer);
+      window.clearTimeout(comboTimer);
     }
 
-    // Mostrar mensaje de combo
-    setComboMessage(`¡COMBO x${totalCombo}!`);
+    // Mostrar mensaje de combo (solo si es mayor a x1)
+    const message = `¡COMBO x${comboMultiplier}!`;
+    setComboMessage(message);
     
     // Ocultar mensaje después de 3 segundos
     const timerId = window.setTimeout(() => {
@@ -155,31 +182,32 @@ function Game() {
     if (nextBlockTimer) return; // Si ya hay un timer activo, no hacer nada
     
     setShowNextBlock(true);
+    setNextBlockTimeLeft(10); // Iniciar con 10 segundos
     
-    // Configurar timer para ocultar después de 10 segundos
-    const timerId = window.setTimeout(() => {
-      setShowNextBlock(false);
-      setNextBlockTimer(null);
-    }, 10000);
-    
-    setNextBlockTimer(timerId);
-  }
-
-  // Cleanup del timer cuando el componente se desmonta
-  useEffect(() => {
-    return () => {
-      if (nextBlockTimer) {
-        clearTimeout(nextBlockTimer);
-      }
-      if (comboTimer) {
-        clearTimeout(comboTimer);
-      }
+    // Crear el intervalo para el countdown
+    const countdown = () => {
+      setNextBlockTimeLeft(prev => {
+        const newTime = prev - 1;
+        if (newTime <= 0) {
+          // Cuando llega a 0, ocultar y limpiar
+          setShowNextBlock(false);
+          setNextBlockTimer(null);
+          setNextBlockTimeLeft(0);
+          return 0;
+        }
+        return newTime;
+      });
     };
-  }, [nextBlockTimer, comboTimer]);
+    
+    // Iniciar el intervalo que se ejecuta cada segundo
+    const intervalId = window.setInterval(countdown, 1000);
+    setNextBlockTimer(intervalId);
+  }
 
   if (grid === null) {
     return null;
   }
+  
   return (
     <div className="game">
       <div className="header">
@@ -198,6 +226,7 @@ function Game() {
         numOfColumns={numOfColumns!}
         onLaneClick={handleLaneClick}
       />
+      
       <div className='footer'>
         <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
           <div className='blockShoot'>
@@ -227,7 +256,7 @@ function Game() {
               opacity: nextBlockTimer ? 0.6 : 1
             }}
           >
-            ❓ Next Block
+            {nextBlockTimer ? `❓ Next Block (${nextBlockTimeLeft}s)` : '❓ Next Block'}
           </button>
         </div>
       </div>

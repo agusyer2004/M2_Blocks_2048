@@ -1,7 +1,9 @@
 :- module(proylcc, 
 	[  
 		randomBlock/2,
-		shoot/5	
+		shoot/5,
+		shootWithCombinations/6,
+		shootWithCombo/6
 	]).
 
 %randomBlock(+Grid, -Block) 
@@ -57,6 +59,36 @@ shoot(Number, ColumnIndex, Grid, NumCols, Effects) :-
     % Combinar todos los efectos
     append([EffectsStep1], CombinationEffects, TempEffects),
     append(TempEffects, EliminationEffects, Effects).
+
+/**
+ * shootWithCombo(+Block, +Column, +Grid, +NumOfColumns, -Effects, -TotalCombo) 
+ * Similar a shoot/5 pero también calcula el combo total basado en patrones simultáneos
+ * El combo funciona como en M2 Blocks: x2 para 2 patrones, x3 para 3 patrones, etc.
+ */
+shootWithCombo(Number, ColumnIndex, Grid, NumCols, Effects, TotalCombo) :-
+    insert_number(Grid, ColumnIndex, NumCols, Number, GridAfterInsert, _),
+    EffectsStep1 = effect(GridAfterInsert, []),
+    process_combinations_with_gravity_and_combo(GridAfterInsert, NumCols, CombinationEffects, ComboFromCombinations),
+    
+    % Obtener la grilla final después de todas las combinaciones
+    last_grid_from_effects([EffectsStep1|CombinationEffects], FinalGrid),
+    
+    % Procesar eliminaciones y nuevas combinaciones recursivamente con combo
+    process_elimination_and_combinations_with_combo(FinalGrid, NumCols, EliminationEffects, ComboFromEliminations),
+    
+    % El combo total es el máximo combo alcanzado (no la suma, como es típico en estos juegos)
+    max_combo_value([ComboFromCombinations, ComboFromEliminations], TotalCombo),
+    
+    % Combinar todos los efectos
+    append([EffectsStep1], CombinationEffects, TempEffects),
+    append(TempEffects, EliminationEffects, Effects).
+
+% max_combo_value(+ComboList, -MaxCombo)
+% Encuentra el valor máximo de combo alcanzado
+max_combo_value([], 1).
+max_combo_value([H|T], MaxCombo) :-
+    max_combo_value(T, TempMax),
+    MaxCombo is max(H, TempMax).
 
 insert_number(Grid, Column, NumCols, Num, NewGrid, RowIndex) :-
     find_insert_row(Grid, Column, NumCols, 1, RowIndex),
@@ -142,6 +174,44 @@ process_combinations_with_gravity(Grid, NumCols, Effects) :-
     ).
 
 process_combinations_with_gravity(_, _, []).
+
+% Nueva versión que también calcula combo
+% process_combinations_with_gravity_and_combo(+Grid, +NumCols, -Effects, -ComboCount)
+process_combinations_with_gravity_and_combo(Grid, NumCols, Effects, ComboCount) :-
+    find_all_valid_patterns(Grid, NumCols, Patterns),
+    Patterns \= [],
+    !,
+    % El combo se basa en la cantidad de patrones encontrados simultáneamente
+    length(Patterns, PatternCount),
+    calculate_combo_multiplier(PatternCount, ComboMultiplier),
+    
+    process_all_patterns_simultaneously(Grid, Patterns, NumCols, GridAfterPatterns, TotalNewValue),
+    apply_upward_gravity(GridAfterPatterns, NumCols, GridAfterGravity),
+    
+    % Solo crear efecto de gravedad si realmente cambió algo
+    (   GridAfterPatterns == GridAfterGravity ->
+        % No hubo cambios por gravedad
+        CombinationEffect = effect(GridAfterGravity, [newBlock(TotalNewValue), combo(ComboMultiplier, PatternCount)]),
+        process_combinations_with_gravity_and_combo(GridAfterGravity, NumCols, RestEffects, RestCombo),
+        Effects = [CombinationEffect | RestEffects],
+        ComboCount is ComboMultiplier + RestCombo
+    ;   % Hubo cambios por gravedad
+        CombinationEffect = effect(GridAfterPatterns, [newBlock(TotalNewValue), combo(ComboMultiplier, PatternCount)]),
+        GravityEffect = effect(GridAfterGravity, []),
+        process_combinations_with_gravity_and_combo(GridAfterGravity, NumCols, RestEffects, RestCombo),
+        Effects = [CombinationEffect, GravityEffect | RestEffects],
+        ComboCount is ComboMultiplier + RestCombo
+    ).
+
+process_combinations_with_gravity_and_combo(_, _, [], 0).
+
+% calculate_combo_multiplier(+PatternCount, -ComboMultiplier)
+% Calcula el multiplicador de combo basado en la cantidad de patrones simultáneos
+% Igual que en M2 Blocks: x2 para 2 patrones, x3 para 3 patrones, etc.
+calculate_combo_multiplier(PatternCount, ComboMultiplier) :-
+    ( PatternCount =< 1 -> ComboMultiplier = 1     % Sin combo para 1 patrón (x1)
+    ; ComboMultiplier = PatternCount               % x2, x3, x4, etc.
+    ).
 
 % find_all_valid_patterns(+Grid, +NumCols, -ValidPatterns)
 % Nueva implementación simplificada con búsqueda secuencial
@@ -495,5 +565,120 @@ process_elimination_and_combinations(Grid, NumCols, Effects) :-
             % Combinar todos los efectos
             append([EliminationEffect, GravityEffect], NewCombinationEffects, TempEffects),
             append(TempEffects, MoreEliminationEffects, Effects)
+        )
+    ).
+
+/**
+ * shootWithCombinations(+Block, +Column, +Grid, +NumOfColumns, -Effects, -TotalBlocksCreated) 
+ * Similar a shoot/5 pero también retorna el número total de bloques creados por las combinaciones
+ */
+shootWithCombinations(Number, ColumnIndex, Grid, NumCols, Effects, TotalBlocksCreated) :-
+    insert_number(Grid, ColumnIndex, NumCols, Number, GridAfterInsert, _),
+    EffectsStep1 = effect(GridAfterInsert, []),
+    process_combinations_with_gravity_and_count(GridAfterInsert, NumCols, CombinationEffects, BlocksFromCombinations),
+    
+    % Obtener la grilla final después de todas las combinaciones
+    last_grid_from_effects([EffectsStep1|CombinationEffects], FinalGrid),
+    
+    % Procesar eliminaciones y nuevas combinaciones recursivamente con conteo
+    process_elimination_and_combinations_with_count(FinalGrid, NumCols, EliminationEffects, BlocksFromEliminations),
+    
+    % El total de bloques creados es la suma de ambas fases
+    TotalBlocksCreated is BlocksFromCombinations + BlocksFromEliminations,
+    
+    % Combinar todos los efectos
+    append([EffectsStep1], CombinationEffects, TempEffects),
+    append(TempEffects, EliminationEffects, Effects).
+
+% process_combinations_with_gravity_and_count(+Grid, +NumCols, -Effects, -CombinationCount)
+% Similar a process_combinations_with_gravity pero también cuenta las combinaciones
+process_combinations_with_gravity_and_count(Grid, NumCols, Effects, CombinationCount) :-
+    find_all_valid_patterns(Grid, NumCols, Patterns),
+    Patterns \= [],
+    !,
+    % Contar cuántos patrones (combinaciones) se encontraron - esto representa bloques creados
+    length(Patterns, CurrentBlocksCreated),
+    
+    process_all_patterns_simultaneously(Grid, Patterns, NumCols, GridAfterPatterns, TotalNewValue),
+    apply_upward_gravity(GridAfterPatterns, NumCols, GridAfterGravity),
+    
+    % Solo crear efecto de gravedad si realmente cambió algo
+    (   GridAfterPatterns == GridAfterGravity ->
+        % No hubo cambios por gravedad
+        CombinationEffect = effect(GridAfterGravity, [newBlock(TotalNewValue), blocksCreated(CurrentBlocksCreated)]),
+        process_combinations_with_gravity_and_count(GridAfterGravity, NumCols, RestEffects, RestBlocksCreated),
+        Effects = [CombinationEffect | RestEffects],
+        CombinationCount is CurrentBlocksCreated + RestBlocksCreated
+    ;   % Hubo cambios por gravedad
+        CombinationEffect = effect(GridAfterPatterns, [newBlock(TotalNewValue), blocksCreated(CurrentBlocksCreated)]),
+        GravityEffect = effect(GridAfterGravity, []),
+        process_combinations_with_gravity_and_count(GridAfterGravity, NumCols, RestEffects, RestBlocksCreated),
+        Effects = [CombinationEffect, GravityEffect | RestEffects],
+        CombinationCount is CurrentBlocksCreated + RestBlocksCreated
+    ).
+
+process_combinations_with_gravity_and_count(_, _, [], 0).
+
+% process_elimination_and_combinations_with_count(+Grid, +NumCols, -Effects, -CombinationCount)
+% Procesa eliminaciones y nuevas combinaciones recursivamente con conteo
+process_elimination_and_combinations_with_count(Grid, NumCols, Effects, CombinationCount) :-
+    % Eliminar bloques que ya no están permitidos
+    eliminate_outdated_blocks(Grid, NumCols, GridAfterElimination, EliminatedBlocks),
+    
+    (   EliminatedBlocks = [] ->
+        % No hubo eliminaciones, terminar
+        Effects = [],
+        CombinationCount = 0
+    ;   % Hubo eliminaciones, continuar procesando
+        apply_upward_gravity(GridAfterElimination, NumCols, GridAfterGravity),
+        EliminationEffect = effect(GridAfterElimination, [eliminatedBlocks(EliminatedBlocks)]),
+        GravityEffect = effect(GridAfterGravity, []),
+        
+        % Verificar si hay nuevas combinaciones después de la gravedad con conteo
+        process_combinations_with_gravity_and_count(GridAfterGravity, NumCols, NewCombinationEffects, NewBlocksCreated),
+        
+        (   NewCombinationEffects = [] ->
+            % No hay nuevas combinaciones
+            Effects = [EliminationEffect, GravityEffect],
+            CombinationCount = 0
+        ;   % Hay nuevas combinaciones, obtener la grilla final y continuar recursivamente
+            last_grid_from_effects(NewCombinationEffects, FinalGridAfterNewCombinations),
+            process_elimination_and_combinations_with_count(FinalGridAfterNewCombinations, NumCols, MoreEliminationEffects, MoreBlocksCreated),
+            
+            % Combinar todos los efectos y sumar bloques creados
+            append([EliminationEffect, GravityEffect], NewCombinationEffects, TempEffects),
+            append(TempEffects, MoreEliminationEffects, Effects),
+            CombinationCount is NewBlocksCreated + MoreBlocksCreated
+        )
+    ).
+% Versión con combo para procesar eliminaciones y nuevas combinaciones recursivamente
+process_elimination_and_combinations_with_combo(Grid, NumCols, Effects, ComboCount) :-
+    % Eliminar bloques que ya no están permitidos
+    eliminate_outdated_blocks(Grid, NumCols, GridAfterElimination, EliminatedBlocks),
+    
+    (   EliminatedBlocks = [] ->
+        % No hubo eliminaciones, terminar
+        Effects = [],
+        ComboCount = 1  % Combo minimo x1
+    ;   % Hubo eliminaciones, continuar procesando
+        apply_upward_gravity(GridAfterElimination, NumCols, GridAfterGravity),
+        EliminationEffect = effect(GridAfterElimination, [eliminatedBlocks(EliminatedBlocks)]),
+        GravityEffect = effect(GridAfterGravity, []),
+        
+        % Verificar si hay nuevas combinaciones después de la gravedad con combo
+        process_combinations_with_gravity_and_combo(GridAfterGravity, NumCols, NewCombinationEffects, NewComboCount),
+        
+        (   NewCombinationEffects = [] ->
+            % No hay nuevas combinaciones
+            Effects = [EliminationEffect, GravityEffect],
+            ComboCount = 1
+        ;   % Hay nuevas combinaciones, obtener la grilla final y continuar recursivamente
+            last_grid_from_effects(NewCombinationEffects, FinalGridAfterNewCombinations),
+            process_elimination_and_combinations_with_combo(FinalGridAfterNewCombinations, NumCols, MoreEliminationEffects, MoreComboCount),
+            
+            % Combinar todos los efectos y tomar el combo maximo
+            append([EliminationEffect, GravityEffect], NewCombinationEffects, TempEffects),
+            append(TempEffects, MoreEliminationEffects, Effects),
+            ComboCount is max(NewComboCount, MoreComboCount)
         )
     ).
