@@ -3,6 +3,7 @@ import PengineClient, { PrologTerm } from './PengineClient';
 import Board from './Board';
 import Block from './Block';
 import { delay } from './util';
+import MaxBlockDisplay from './MaxBlockDisplay';
 
 export type Grid = (number | "-")[];
 interface EffectTerm extends PrologTerm {
@@ -208,6 +209,7 @@ function Game() {
     <div className="game">
       <div className="header">
         <div className="score">{score}</div>
+        <MaxBlockDisplay grid={grid} />
       </div>
       
       {/* Mensaje de combo */}
