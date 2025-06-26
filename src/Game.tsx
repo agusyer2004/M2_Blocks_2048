@@ -82,16 +82,16 @@ function Game() {
     }
   
     const gridS = JSON.stringify(grid).replace(/"/g, '');
-    const queryS = `shootWithCombo(${shootBlock}, ${lane}, ${gridS}, ${numOfColumns}, Effects, TotalCombo)`;
+    const queryS = `shootWithCombo(${shootBlock}, ${lane}, ${gridS}, ${numOfColumns}, Effects, ComboCount)`;
     setWaiting(true);
     const response = await pengine.query(queryS);    
     if (response) {      
       // Animar efectos primero
       await animateEffect(response['Effects']);
       
-      // Mostrar mensaje de combo total si es mayor a 0
-      if (response['TotalCombo'] && response['TotalCombo'] > 0) {
-        showComboMessage(response['TotalCombo']);
+      // Mostrar mensaje de combo total si hay alguno
+      if (response['ComboCount'] && response['ComboCount'] > 0) {
+        showComboMessage(response['ComboCount']);
       }
       
       // El próximo bloque se convierte en el bloque actual
@@ -126,18 +126,12 @@ function Game() {
           setScore(score => score + args[0]);
           break;
         case 'combo':
-          const [comboMultiplier, totalBlocksCombined] = args;
-          if (comboMultiplier > 1) {
-            console.log(`¡COMBO x${comboMultiplier}! (${totalBlocksCombined} bloques combinados)`);
-          }
+          const comboCount = args[0];
+          console.log(`¡${comboCount} combinaciones en este paso!`);
           break;
-        case 'blocksCreated':
-          const blocksCreated = args[0];
-          console.log(`¡${blocksCreated} bloques creados en este paso!`);
-          break;
-        case 'combinations':
-          const combinationCount = args[0];
-          console.log(`¡${combinationCount} combinaciones en este paso!`);
+        case 'eliminatedBlocks':
+          const eliminatedBlocks = args[0];
+          console.log(`Bloques eliminados: ${eliminatedBlocks.join(', ')}`);
           break;
         default:
           break;
@@ -154,23 +148,25 @@ function Game() {
     return animateEffect(restEffects);
   }
 
-  function showComboMessage(totalCombo: number) {
+  function showComboMessage(comboCount: number) {
     // Limpiar timer anterior si existe
     if (comboTimer) {
       window.clearTimeout(comboTimer);
     }
 
-    // Mostrar mensaje de combo total acumulado
-    const message = `¡COMBO +${totalCombo}!`;
-    setComboMessage(message);
-    
-    // Ocultar mensaje después de 3 segundos
-    const timerId = window.setTimeout(() => {
-      setComboMessage(null);
-      setComboTimer(null);
-    }, 3000);
-    
-    setComboTimer(timerId);
+    // Mostrar mensaje de combo total
+    if (comboCount > 1) {
+      const message = `¡${comboCount} COMBINACIONES!`;
+      setComboMessage(message);
+      
+      // Ocultar mensaje después de 3 segundos
+      const timerId = window.setTimeout(() => {
+        setComboMessage(null);
+        setComboTimer(null);
+      }, 3000);
+      
+      setComboTimer(timerId);
+    }
   }
 
   function handleHintClick() {
