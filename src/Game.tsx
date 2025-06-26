@@ -89,8 +89,8 @@ function Game() {
       // Animar efectos primero
       await animateEffect(response['Effects']);
       
-      // Mostrar mensaje de combo si es mayor a x1
-      if (response['TotalCombo'] && response['TotalCombo'] > 1) {
+      // Mostrar mensaje de combo total si es mayor a 0
+      if (response['TotalCombo'] && response['TotalCombo'] > 0) {
         showComboMessage(response['TotalCombo']);
       }
       
@@ -126,9 +126,9 @@ function Game() {
           setScore(score => score + args[0]);
           break;
         case 'combo':
-          const [comboMultiplier, patternCount] = args;
+          const [comboMultiplier, totalBlocksCombined] = args;
           if (comboMultiplier > 1) {
-            console.log(`¡COMBO x${comboMultiplier}! (${patternCount} patrones simultáneos)`);
+            console.log(`¡COMBO x${comboMultiplier}! (${totalBlocksCombined} bloques combinados)`);
           }
           break;
         case 'blocksCreated':
@@ -154,14 +154,14 @@ function Game() {
     return animateEffect(restEffects);
   }
 
-  function showComboMessage(comboMultiplier: number) {
+  function showComboMessage(totalCombo: number) {
     // Limpiar timer anterior si existe
     if (comboTimer) {
       window.clearTimeout(comboTimer);
     }
 
-    // Mostrar mensaje de combo (solo si es mayor a x1)
-    const message = `¡COMBO x${comboMultiplier}!`;
+    // Mostrar mensaje de combo total acumulado
+    const message = `¡COMBO +${totalCombo}!`;
     setComboMessage(message);
     
     // Ocultar mensaje después de 3 segundos
