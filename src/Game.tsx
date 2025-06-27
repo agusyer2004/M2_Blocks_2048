@@ -4,6 +4,7 @@ import Board from './Board';
 import Block from './Block';
 import { delay } from './util';
 import MaxBlockDisplay from './MaxBlockDisplay';
+import HintSystem from './hintSystem'; // 👈 NUEVO IMPORT
 
 export type Grid = (number | "-")[];
 interface EffectTerm extends PrologTerm {
@@ -15,6 +16,11 @@ type EffectInfoTerm = NewBlockTerm | PrologTerm;
 interface NewBlockTerm extends PrologTerm {
   functor: "newBlock";
   args: [number];
+}
+
+// 👈 NUEVA INTERFAZ PARA HINTS
+interface PrologInterface {
+  query: (query: string) => Promise<any>;
 }
 
 function Game() {
@@ -30,6 +36,10 @@ function Game() {
   const [comboMessage, setComboMessage] = useState<string | null>(null);
   const [comboTimer, setComboTimer] = useState<number | null>(null);
   const [waiting, setWaiting] = useState<boolean>(false);
+  
+  // 👈 NUEVOS ESTADOS PARA HINTS
+  const [showHints, setShowHints] = useState<boolean>(false);
+  const [hintUsed, setHintUsed] = useState<boolean>(false);
 
   useEffect(() => {
     connectToPenginesServer();
@@ -105,6 +115,9 @@ function Game() {
       
       // Generar un nuevo próximo bloque basado en la grilla final
       await generateNextBlock(finalGrid);
+      
+      // 👈 NUEVO: Resetear hint usado después de cada jugada
+      setHintUsed(false);
     } else {
       setWaiting(false);
     }
@@ -148,6 +161,7 @@ function Game() {
     await delay(600);
     return animateEffect(restEffects);
   }
+  
 
   function showComboMessage(comboCount: number) {
     // Limpiar timer anterior si existe
@@ -170,10 +184,36 @@ function Game() {
     }
   }
 
+  // 👈 MODIFICADA: Función del hint como booster de un solo uso
   function handleHintClick() {
-    console.log('Hint clicked');
-    // Aquí puedes implementar la lógica del hint
+    if (waiting || hintUsed) return;
+    
+    console.log('Activando hint booster...');
+    setHintUsed(true);
+    setShowHints(true);
   }
+
+  // 👈 NUEVA: Función para cuando los hints terminan de mostrarse
+  function handleHintsComplete() {
+    setShowHints(false);
+  }
+
+  // 👈 NUEVA: Interfaz para comunicación con Prolog para hints
+  const prologInterface: PrologInterface = {
+    query: async (query: string) => {
+      if (!pengine) {
+        throw new Error('Pengine not initialized');
+      }
+      
+      try {
+        const response = await pengine.query(query);
+        return response;
+      } catch (error) {
+        console.error('Error in Prolog query for hints:', error);
+        throw error;
+      }
+    }
+  };
 
   function handleNextBlockClick() {
     if (nextBlockTimer) return; // Si ya hay un timer activo, no hacer nada
@@ -219,29 +259,53 @@ function Game() {
         </div>
       )}
       
-      <Board
-        grid={grid}
-        numOfColumns={numOfColumns!}
-        onLaneClick={handleLaneClick}
-      />
+      {/* 👈 MODIFICADO: Contenedor con posición relativa para hints */}
+      <div style={{ position: 'relative' }}>
+        <Board
+          grid={grid}
+          numOfColumns={numOfColumns!}
+          onLaneClick={handleLaneClick}
+        />
+        
+        {/* 👈 NUEVO: Sistema de hints superpuesto */}
+        {shootBlock && (
+          <HintSystem
+            grid={grid}
+            currentBlock={shootBlock}
+            numCols={numOfColumns!}
+            prologInterface={prologInterface}
+            showHints={showHints}
+            onHintsComplete={handleHintsComplete}
+            waiting={waiting}
+          />
+        )}
+      </div>
       
       <div className='footer'>
-  <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
-    <div className='blockShoot'>
-      <Block value={shootBlock!} position={[0, 0]} />
-    </div>
-    {showNextBlock && nextBlock && (
-      <div className='blockShoot'>
-        <Block value={nextBlock} position={[0, 0]} />
-      </div>
-    )}
-  </div>
-  <div className='footer-buttons'>
+        <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
+          <div className='blockShoot'>
+            <Block value={shootBlock!} position={[0, 0]} />
+          </div>
+          {showNextBlock && nextBlock && (
+            <div className='blockShoot'>
+              <Block value={nextBlock} position={[0, 0]} />
+            </div>
+          )}
+        </div>
+        <div className='footer-buttons'>
+          {/* 👈 MODIFICADO: Botón hint como booster de un solo uso */}
           <button 
             className='footer-button'
             onClick={handleHintClick}
+            disabled={waiting || hintUsed}
+            style={{ 
+              backgroundColor: hintUsed ? 'rgb(60, 60, 60)' : (showHints ? 'rgb(147, 51, 234)' : 'rgb(28 28 30)'),
+              borderColor: hintUsed ? '#666' : (showHints ? '#a855f7' : 'purple'),
+              opacity: (waiting || hintUsed) ? 0.6 : 1,
+              cursor: (waiting || hintUsed) ? 'not-allowed' : 'pointer'
+            }}
           >
-            👁️ Hint
+            {hintUsed ? '👁️ Usado' : (showHints ? '👁️ Mostrando...' : '👁️ Hint')}
           </button>
           <button 
             className='footer-button'

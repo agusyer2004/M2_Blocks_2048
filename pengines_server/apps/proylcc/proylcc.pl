@@ -1,7 +1,9 @@
 :- module(proylcc, 
 	[  
 		randomBlock/2,
-		shoot/6
+		shoot/6,
+        generate_hints/4,
+        get_best_move/4
 	]).
 
 %randomBlock(+Grid, -Block) 
@@ -529,3 +531,162 @@ process_elimination_and_combinations(Grid, NumCols, PriorityCol, Effects, ComboC
             ComboCount is NewComboCount + MoreComboCount
         )
     ).
+
+% generate_hints(+Grid, +Block, +NumCols, -Hints)
+% Genera hints para todas las columnas posibles
+generate_hints(Grid, Block, NumCols, Hints) :-
+    findall(Hint, generate_hint_for_column(Grid, Block, NumCols, Hint), Hints).
+
+% generate_hint_for_column(+Grid, +Block, +NumCols, -Hint)
+% Genera un hint para una columna específica
+generate_hint_for_column(Grid, Block, NumCols, hint(Column, HintInfo)) :-
+    between(1, NumCols, Column),
+    can_insert_in_column(Grid, Column, NumCols),
+    calculate_hint_info(Grid, Block, Column, NumCols, HintInfo).
+
+% can_insert_in_column(+Grid, +Column, +NumCols)
+can_insert_in_column(Grid, Column, NumCols) :-
+    length(Grid, GridLength),
+    NumRows is GridLength // NumCols,
+    can_insert_in_column_aux(Grid, Column, NumCols, NumRows, 1).
+
+% can_insert_in_column_aux(+Grid, +Column, +NumCols, +NumRows, +Row)
+% Verifica si hay espacio libre en la columna desde la fila Row hacia abajo
+can_insert_in_column_aux(Grid, Column, NumCols, NumRows, Row) :-
+    Row =< NumRows,
+    index(Grid, Row, Column, NumCols, Index),
+    nth0(Index, Grid, '-'),
+    !.  % Si encontró un espacio libre, corta la búsqueda
+
+can_insert_in_column_aux(Grid, Column, NumCols, NumRows, Row) :-
+    Row < NumRows,
+    Row1 is Row + 1,
+    can_insert_in_column_aux(Grid, Column, NumCols, NumRows, Row1).
+
+% calculate_hint_info(+Grid, +Block, +Column, +NumCols, -HintInfo)
+% Calcula la información del hint para una columna específica
+calculate_hint_info(Grid, Block, Column, NumCols, HintInfo) :-
+    % Simular el disparo completo
+    shoot(Block, Column, Grid, NumCols, Effects, ComboCount),
+    
+    % Extraer información relevante de los efectos
+    extract_hint_from_effects(Effects, ComboCount, Block, HintInfo).
+
+% extract_hint_from_effects(+Effects, +ComboCount, +InitialBlock, -HintInfo)
+% Extrae la información relevante para mostrar en el hint
+extract_hint_from_effects(Effects, ComboCount, InitialBlock, HintInfo) :-
+    % Obtener el bloque resultante más alto
+    get_highest_resulting_block(Effects, InitialBlock, HighestBlock),
+    
+    % Obtener bloques eliminados si los hay
+    get_eliminated_blocks_from_effects(Effects, EliminatedBlocks),
+    
+    % Crear la información del hint
+    create_hint_info(HighestBlock, ComboCount, EliminatedBlocks, HintInfo).
+
+% get_highest_resulting_block(+Effects, +InitialBlock, -HighestBlock)
+% Encuentra el bloque de mayor valor generado en los efectos
+get_highest_resulting_block([], InitialBlock, InitialBlock).
+get_highest_resulting_block([effect(_, Actions)|RestEffects], CurrentMax, HighestBlock) :-
+    get_max_new_block(Actions, CurrentMax, NewMax),
+    get_highest_resulting_block(RestEffects, NewMax, HighestBlock).
+
+% get_max_new_block(+Actions, +CurrentMax, -NewMax)
+% Encuentra el bloque máximo en las acciones de un efecto
+get_max_new_block([], Max, Max).
+get_max_new_block([newBlock(Value)|RestActions], CurrentMax, NewMax) :-
+    (   Value > CurrentMax -> 
+        get_max_new_block(RestActions, Value, NewMax)
+    ;   get_max_new_block(RestActions, CurrentMax, NewMax)
+    ).
+get_max_new_block([_|RestActions], CurrentMax, NewMax) :-
+    get_max_new_block(RestActions, CurrentMax, NewMax).
+
+% get_eliminated_blocks_from_effects(+Effects, -EliminatedBlocks)
+% Extrae todos los bloques eliminados de los efectos
+get_eliminated_blocks_from_effects(Effects, EliminatedBlocks) :-
+    findall(Blocks, 
+            (member(effect(_, Actions), Effects),
+             member(eliminatedBlocks(Blocks), Actions)),
+            EliminatedBlocksLists),
+    flatten(EliminatedBlocksLists, AllEliminated),
+    sort(AllEliminated, EliminatedBlocks).
+
+% create_hint_info(+HighestBlock, +ComboCount, +EliminatedBlocks, -HintInfo)
+% Crea la estructura de información del hint
+create_hint_info(HighestBlock, ComboCount, EliminatedBlocks, HintInfo) :-
+    HintInfo = hint_info(HighestBlock, ComboCount, EliminatedBlocks).
+
+% Predicado auxiliar para obtener hints de manera más eficiente
+% get_quick_hint(+Grid, +Block, +Column, +NumCols, -QuickHint)
+% Versión más rápida que solo calcula información básica
+get_quick_hint(Grid, Block, Column, NumCols, QuickHint) :-
+    can_insert_in_column(Grid, Column, NumCols),
+    
+    % Insertar el bloque y ver combinaciones inmediatas
+    insert_number(Grid, Column, NumCols, Block, GridAfterInsert, _),
+    find_all_valid_patterns(GridAfterInsert, NumCols, Patterns),
+    
+    (   Patterns = [] ->
+        % No hay combinaciones inmediatas
+        QuickHint = quick_hint(Column, Block, 0, [])
+    ;   % Hay combinaciones, calcular valor resultante
+        length(Patterns, ComboCount),
+        calculate_immediate_result(Patterns, Block, ResultValue),
+        QuickHint = quick_hint(Column, ResultValue, ComboCount, Patterns)
+    ).
+
+% calculate_immediate_result(+Patterns, +BaseValue, -ResultValue)
+% Calcula el valor resultante de las combinaciones inmediatas
+calculate_immediate_result([], BaseValue, BaseValue).
+calculate_immediate_result([Pattern|_], BaseValue, ResultValue) :-
+    get_pattern_positions(Pattern, Positions),
+    length(Positions, Count),
+    ResultValue is BaseValue * (2 ^ (Count - 1)).
+
+% generate_all_hints_quick(+Grid, +Block, +NumCols, -QuickHints)
+% Genera hints rápidos para todas las columnas
+generate_all_hints_quick(Grid, Block, NumCols, QuickHints) :-
+    findall(Hint, get_quick_hint(Grid, Block, NumCols, Hint), QuickHints).
+
+% Predicado para verificar si una jugada es óptima
+% is_optimal_move(+Grid, +Block, +Column, +NumCols)
+% Determina si una jugada es la mejor opción disponible
+is_optimal_move(Grid, Block, Column, NumCols) :-
+    generate_hints(Grid, Block, NumCols, AllHints),
+    member(hint(Column, hint_info(HighestBlock, ComboCount, _)), AllHints),
+    
+    % Verificar que no hay mejor opción
+    \+ (member(hint(_, hint_info(BetterBlock, BetterCombo, _)), AllHints),
+        (BetterBlock > HighestBlock ; 
+         (BetterBlock = HighestBlock, BetterCombo > ComboCount))).
+
+% Predicado para obtener la mejor jugada recomendada
+% get_best_move(+Grid, +Block, +NumCols, -BestColumn, -BestHint)
+get_best_move(Grid, Block, NumCols, BestColumn, BestHint) :-
+    generate_hints(Grid, Block, NumCols, AllHints),
+    AllHints \= [],
+    find_best_hint(AllHints, BestColumn, BestHint).
+
+% find_best_hint(+Hints, -BestColumn, -BestHint)
+% Encuentra el mejor hint basado en criterios de optimización
+find_best_hint([hint(Column, HintInfo)|RestHints], BestColumn, BestHint) :-
+    find_best_hint_aux(RestHints, Column, HintInfo, BestColumn, BestHint).
+
+% find_best_hint_aux(+Hints, +CurrentBestCol, +CurrentBestHint, -BestColumn, -BestHint)
+find_best_hint_aux([], BestColumn, BestHint, BestColumn, BestHint).
+find_best_hint_aux([hint(Column, HintInfo)|RestHints], CurrentBestCol, CurrentBestHint, BestColumn, BestHint) :-
+    (   is_better_hint(HintInfo, CurrentBestHint) ->
+        find_best_hint_aux(RestHints, Column, HintInfo, BestColumn, BestHint)
+    ;   find_best_hint_aux(RestHints, CurrentBestCol, CurrentBestHint, BestColumn, BestHint)
+    ).
+
+% is_better_hint(+HintInfo1, +HintInfo2)
+% Determina si un hint es mejor que otro
+is_better_hint(hint_info(Block1, Combo1, Elim1), hint_info(Block2, Combo2, Elim2)) :-
+    % Prioridad: Mayor bloque resultante, luego mayor combo, luego más eliminaciones
+    (   Block1 > Block2 -> true
+    ;   Block1 = Block2, Combo1 > Combo2 -> true
+    ;   Block1 = Block2, Combo1 = Combo2, length(Elim1, Len1), length(Elim2, Len2), Len1 > Len2
+    ).
+
