@@ -1,8 +1,7 @@
 :- module(proylcc, 
 	[  
 		randomBlock/2,
-		shoot/5,
-		shootWithCombo/6
+		shoot/6
 	]).
 
 %randomBlock(+Grid, -Block) 
@@ -20,7 +19,22 @@ allowed_range(Max, Range) :-
     ; Max < 2048  -> Range = [4,8,16,32,64,128]
     ; Max < 4096  -> Range = [8,16,32,64,128,256,512]
     ; Max < 16384 -> Range = [16,32,64,128,256,512,1024]
-    ;               Range = [32,64,128,256,512,1024,2048]
+    ; Max >= 16384 -> 
+        BaseRange = [32,64,128,256,512,1024,2048],
+        calculate_dynamic_range(Max, 16384, BaseRange, Range)
+    ).
+
+% calculate_dynamic_range(+Max, +CurrentThreshold, +CurrentRange, -FinalRange)
+calculate_dynamic_range(Max, CurrentThreshold, CurrentRange, FinalRange) :-
+    NextThreshold is CurrentThreshold * 2,
+    ( Max >= NextThreshold ->
+        CurrentRange = [_|RestRange], 
+        last(CurrentRange, LastElement),
+        NextElement is LastElement * 2,
+        append(RestRange, [NextElement], NewRange),
+        calculate_dynamic_range(Max, NextThreshold, NewRange, FinalRange)
+    ;
+        FinalRange = CurrentRange
     ).
 
 %maxBlock(+Grid, -Max)
@@ -40,44 +54,17 @@ maxBlock_aux([H|T], Acc, Max) :-
     maxBlock_aux(T, Acc, Max).
 
 /**
- * shoot(+Block, +Column, +Grid, +NumOfColumns, -Effects) 
+ * shoot(+Block, +Column, +Grid, +NumOfColumns, -Effects, -ComboCount). 
  * Effects es la lista de efectos representando el resultado de insertar Block en Column
  * y procesar todas las combinaciones resultantes, con gravedad aplicada después de cada combinación.
  */
-shoot(Number, ColumnIndex, Grid, NumCols, Effects) :-
+shoot(Number, ColumnIndex, Grid, NumCols, Effects, ComboCount) :-
     insert_number(Grid, ColumnIndex, NumCols, Number, GridAfterInsert, _),
     EffectsStep1 = effect(GridAfterInsert, []),
-    process_combinations_with_gravity(GridAfterInsert, NumCols, CombinationEffects),
-    
-    % Obtener la grilla final después de todas las combinaciones
+    process_combinations_with_gravity(GridAfterInsert, NumCols, ColumnIndex, CombinationEffects, CombinationCombo),
     last_grid_from_effects([EffectsStep1|CombinationEffects], FinalGrid),
-    
-    % Procesar eliminaciones y nuevas combinaciones recursivamente
-    process_elimination_and_combinations(FinalGrid, NumCols, EliminationEffects),
-    
-    % Combinar todos los efectos
-    append([EffectsStep1], CombinationEffects, TempEffects),
-    append(TempEffects, EliminationEffects, Effects).
-
-/**
- * shootWithCombo(+Block, +Column, +Grid, +NumOfColumns, -Effects, -ComboCount) 
- * Similar a shoot/5 pero también cuenta el número total de combinaciones realizadas
- */
-shootWithCombo(Number, ColumnIndex, Grid, NumCols, Effects, ComboCount) :-
-    insert_number(Grid, ColumnIndex, NumCols, Number, GridAfterInsert, _),
-    EffectsStep1 = effect(GridAfterInsert, []),
-    process_combinations_with_gravity_and_combo(GridAfterInsert, NumCols, CombinationEffects, CombinationCombo),
-    
-    % Obtener la grilla final después de todas las combinaciones
-    last_grid_from_effects([EffectsStep1|CombinationEffects], FinalGrid),
-    
-    % Procesar eliminaciones y nuevas combinaciones recursivamente con combo
-    process_elimination_and_combinations_with_combo(FinalGrid, NumCols, EliminationEffects, EliminationCombo),
-    
-    % El combo total es la suma de ambas fases
+    process_elimination_and_combinations(FinalGrid, NumCols, ColumnIndex, EliminationEffects, EliminationCombo),
     ComboCount is CombinationCombo + EliminationCombo,
-    
-    % Combinar todos los efectos
     append([EffectsStep1], CombinationEffects, TempEffects),
     append(TempEffects, EliminationEffects, Effects).
 
@@ -143,80 +130,96 @@ place_column_values(Grid, NumCols, Col, Row, [Value|RestValues], NewGrid) :-
     NextRow is Row + 1,
     place_column_values(TempGrid, NumCols, Col, NextRow, RestValues, NewGrid).
 
-% process_combinations_with_gravity(+Grid, +NumCols, -Effects)
-process_combinations_with_gravity(Grid, NumCols, Effects) :-
-    find_all_valid_patterns(Grid, NumCols, Patterns),
-    Patterns \= [],
-    !,
-    process_all_patterns_simultaneously(Grid, Patterns, NumCols, GridAfterPatterns, TotalNewValue),
-    apply_upward_gravity(GridAfterPatterns, NumCols, GridAfterGravity),
-    
-    % Solo crear efecto de gravedad si realmente cambió algo
-    (   GridAfterPatterns == GridAfterGravity ->
-        % No hubo cambios por gravedad
-        CombinationEffect = effect(GridAfterGravity, [newBlock(TotalNewValue)]),
-        process_combinations_with_gravity(GridAfterGravity, NumCols, RestEffects),
-        Effects = [CombinationEffect | RestEffects]
-    ;   % Hubo cambios por gravedad
-        CombinationEffect = effect(GridAfterPatterns, [newBlock(TotalNewValue)]),
-        GravityEffect = effect(GridAfterGravity, []),
-        process_combinations_with_gravity(GridAfterGravity, NumCols, RestEffects),
-        Effects = [CombinationEffect, GravityEffect | RestEffects]
-    ).
-
-process_combinations_with_gravity(_, _, []).
-
-% process_combinations_with_gravity_and_combo(+Grid, +NumCols, -Effects, -ComboCount)
-% Versión que cuenta las combinaciones realizadas (1 por cada patrón válido)
-process_combinations_with_gravity_and_combo(Grid, NumCols, Effects, ComboCount) :-
+% process_combinations_with_gravity(+Grid, +NumCols, +PriorityCol, -Effects, -ComboCount)
+process_combinations_with_gravity(Grid, NumCols, PriorityCol, Effects, ComboCount) :-
     find_all_valid_patterns(Grid, NumCols, Patterns),
     Patterns \= [],
     !,
     % Cada patrón válido cuenta como 1 combinación, sin importar su tamaño
     length(Patterns, CurrentCombo),
     
-    process_all_patterns_simultaneously(Grid, Patterns, NumCols, GridAfterPatterns, TotalNewValue),
+    process_all_patterns_simultaneously(Grid, Patterns, NumCols, PriorityCol, GridAfterPatterns, TotalNewValue, UpdatedPriorityCol),
     apply_upward_gravity(GridAfterPatterns, NumCols, GridAfterGravity),
     
     % Solo crear efecto de gravedad si realmente cambió algo
     (   GridAfterPatterns == GridAfterGravity ->
         % No hubo cambios por gravedad
         CombinationEffect = effect(GridAfterGravity, [newBlock(TotalNewValue), combo(CurrentCombo)]),
-        process_combinations_with_gravity_and_combo(GridAfterGravity, NumCols, RestEffects, RestCombo),
+        process_combinations_with_gravity(GridAfterGravity, NumCols, UpdatedPriorityCol, RestEffects, RestCombo),
         Effects = [CombinationEffect | RestEffects],
         ComboCount is CurrentCombo + RestCombo
     ;   % Hubo cambios por gravedad
         CombinationEffect = effect(GridAfterPatterns, [newBlock(TotalNewValue), combo(CurrentCombo)]),
         GravityEffect = effect(GridAfterGravity, []),
-        process_combinations_with_gravity_and_combo(GridAfterGravity, NumCols, RestEffects, RestCombo),
+        process_combinations_with_gravity(GridAfterGravity, NumCols, UpdatedPriorityCol, RestEffects, RestCombo),
         Effects = [CombinationEffect, GravityEffect | RestEffects],
         ComboCount is CurrentCombo + RestCombo
     ).
 
-process_combinations_with_gravity_and_combo(_, _, [], 0).
+process_combinations_with_gravity(_, _, _, [], 0).
 
 % find_all_valid_patterns(+Grid, +NumCols, -ValidPatterns)
-% Implementación simple que elimina duplicados por posiciones
 find_all_valid_patterns(Grid, NumCols, ValidPatterns) :-
-    % Buscar TODOS los patrones sin restricciones
-    findall(Pattern, find_any_t_pattern(Grid, NumCols, Pattern), TPatterns),
-    findall(Pattern, find_any_l_pattern(Grid, NumCols, Pattern), LPatterns),
-    findall(Pattern, find_any_vertical_pattern(Grid, NumCols, Pattern), VPatterns),
-    findall(Pattern, find_any_horizontal_pattern(Grid, NumCols, Pattern), HPatterns),
-    
-    % Combinar todos los patrones
-    append(TPatterns, LPatterns, TLPatterns),
-    append(TLPatterns, VPatterns, TLVPatterns),
-    append(TLVPatterns, HPatterns, AllPatterns),
-    
-    % Eliminar duplicados y patrones que se solapan
-    remove_duplicate_and_overlapping_patterns(AllPatterns, ValidPatterns).
+    findall(Pattern, find_pattern(Grid, NumCols, Pattern), AllPatterns),
+    remove_duplicates_by_positions(AllPatterns, UniquePatterns),
+    remove_overlapping_patterns_by_priority(UniquePatterns, ValidPatterns).
 
-% remove_duplicate_and_overlapping_patterns(+AllPatterns, -UniquePatterns)
-% Elimina patrones duplicados (con las mismas posiciones) y que se solapan
-remove_duplicate_and_overlapping_patterns(AllPatterns, UniquePatterns) :-
-    remove_duplicates_by_positions(AllPatterns, NoDuplicates),
-    remove_overlapping_patterns(NoDuplicates, UniquePatterns).
+% find_pattern(+Grid, +NumCols, -Pattern)
+find_pattern(Grid, NumCols, Pattern) :-
+    length(Grid, GridLength),
+    NumRows is GridLength // NumCols,
+    between(1, NumRows, Row),
+    between(1, NumCols, Col),
+    index(Grid, Row, Col, NumCols, Index),
+    nth0(Index, Grid, Num),
+    Num \= '-',
+    (   find_t_shape(Grid, Row, Col, NumCols, Num, Pattern)
+    ;   find_l_shape(Grid, Row, Col, NumCols, Num, Pattern)
+    ;   find_vertical_line(Grid, Row, Col, NumCols, Num, Pattern)
+    ;   find_horizontal_line(Grid, Row, Col, NumCols, Num, Pattern)
+    ).
+
+% remove_overlapping_patterns_by_priority(+Patterns, -ValidPatterns)
+remove_overlapping_patterns_by_priority(Patterns, ValidPatterns) :-
+    separate_patterns_by_type(Patterns, TPatterns, LPatterns, VPatterns, HPatterns),
+    get_all_used_positions(TPatterns, UsedByT),
+    exclude_overlapping(LPatterns, UsedByT, LPatternsFiltered),
+    append(TPatterns, LPatternsFiltered, TLPatterns),
+    get_all_used_positions(TLPatterns, UsedByTL),
+    exclude_overlapping(VPatterns, UsedByTL, VPatternsFiltered),
+    append(TLPatterns, VPatternsFiltered, TLVPatterns),
+    get_all_used_positions(TLVPatterns, UsedByTLV),
+    exclude_overlapping(HPatterns, UsedByTLV, HPatternsFiltered),
+    append(TLVPatterns, HPatternsFiltered, ValidPatterns).
+
+% separate_patterns_by_type(+Patterns, -TPatterns, -LPatterns, -VPatterns, -HPatterns)
+separate_patterns_by_type([], [], [], [], []).
+separate_patterns_by_type([Pattern|Rest], TPatterns, LPatterns, VPatterns, HPatterns) :-
+    separate_patterns_by_type(Rest, RestT, RestL, RestV, RestH),
+    (   Pattern = t_shape(_, _) -> TPatterns = [Pattern|RestT], LPatterns = RestL, VPatterns = RestV, HPatterns = RestH
+    ;   Pattern = l_shape(_, _) -> TPatterns = RestT, LPatterns = [Pattern|RestL], VPatterns = RestV, HPatterns = RestH
+    ;   Pattern = vertical_line(_, _) -> TPatterns = RestT, LPatterns = RestL, VPatterns = [Pattern|RestV], HPatterns = RestH
+    ;   Pattern = horizontal_line(_, _) -> TPatterns = RestT, LPatterns = RestL, VPatterns = RestV, HPatterns = [Pattern|RestH]
+    ;   TPatterns = RestT, LPatterns = RestL, VPatterns = RestV, HPatterns = RestH
+    ).
+
+% get_all_used_positions(+Patterns, -AllPositions)
+get_all_used_positions(Patterns, AllPositions) :-
+    findall(Pos, (member(Pattern, Patterns), 
+                  get_pattern_positions(Pattern, Positions),
+                  member(Pos, Positions)), AllPositions).
+
+% positions_overlap(+Positions1, +Positions2)
+positions_overlap(Positions1, Positions2) :-
+    member(Pos, Positions1),
+    member(Pos, Positions2),
+    !.
+
+% get_pattern_positions(+Pattern, -Positions)
+get_pattern_positions(horizontal_line(_, Positions), Positions).
+get_pattern_positions(vertical_line(_, Positions), Positions).
+get_pattern_positions(l_shape(_, Positions), Positions).
+get_pattern_positions(t_shape(_, Positions), Positions).
 
 % remove_duplicates_by_positions(+Patterns, -UniquePatterns)
 % Elimina patrones que tienen exactamente las mismas posiciones
@@ -240,29 +243,6 @@ same_positions_set(Positions1, Positions2) :-
     forall(member(Pos, Positions1), member(Pos, Positions2)),
     forall(member(Pos, Positions2), member(Pos, Positions1)).
 
-% remove_overlapping_patterns(+Patterns, -NonOverlappingPatterns)
-% Elimina patrones que se solapan, priorizando T > L > V > H
-remove_overlapping_patterns(Patterns, NonOverlappingPatterns) :-
-    % Separar por tipo con prioridad: T > L > V > H
-    include(is_t_pattern, Patterns, TPatterns),
-    include(is_l_pattern, Patterns, LPatterns),
-    include(is_v_pattern, Patterns, VPatterns),
-    include(is_h_pattern, Patterns, HPatterns),
-    
-    % Procesar en orden de prioridad
-    get_all_used_positions(TPatterns, UsedByT),
-    exclude_overlapping(LPatterns, UsedByT, LPatternsFiltered),
-    
-    append(TPatterns, LPatternsFiltered, TLPatterns),
-    get_all_used_positions(TLPatterns, UsedByTL),
-    exclude_overlapping(VPatterns, UsedByTL, VPatternsFiltered),
-    
-    append(TLPatterns, VPatternsFiltered, TLVPatterns),
-    get_all_used_positions(TLVPatterns, UsedByTLV),
-    exclude_overlapping(HPatterns, UsedByTLV, HPatternsFiltered),
-    
-    append(TLVPatterns, HPatternsFiltered, NonOverlappingPatterns).
-
 % exclude_overlapping(+Patterns, +UsedPositions, -FilteredPatterns)
 exclude_overlapping([], _, []).
 exclude_overlapping([Pattern|Rest], UsedPositions, FilteredPatterns) :-
@@ -273,81 +253,16 @@ exclude_overlapping([Pattern|Rest], UsedPositions, FilteredPatterns) :-
         exclude_overlapping(Rest, UsedPositions, RestFiltered)
     ).
 
-% Predicados auxiliares para identificar tipos de patrones
-is_t_pattern(t_shape(_, _)).
-is_l_pattern(l_shape(_, _)).
-is_v_pattern(vertical_line(_, _)).
-is_h_pattern(horizontal_line(_, _)).
+% process_all_patterns_simultaneously(+Grid, +Patterns, +NumCols, +PriorityCol, -NewGrid, -TotalNewValue, -NewPriorityCol)
+process_all_patterns_simultaneously(Grid, Patterns, NumCols, PriorityCol, NewGrid, TotalNewValue, NewPriorityCol) :-
+    process_patterns_list(Grid, Patterns, NumCols, PriorityCol, NewGrid, 0, TotalNewValue, NewPriorityCol).
 
-% Predicados originales simplificados (volvemos a la versión simple)
-find_any_t_pattern(Grid, NumCols, Pattern) :-
-    length(Grid, GridLength),
-    NumRows is GridLength // NumCols,
-    between(1, NumRows, Row),
-    between(1, NumCols, Col),
-    index(Grid, Row, Col, NumCols, Index),
-    nth0(Index, Grid, Num),
-    Num \= '-',
-    find_t_shape(Grid, Row, Col, NumCols, Num, Pattern).
-
-find_any_l_pattern(Grid, NumCols, Pattern) :-
-    length(Grid, GridLength),
-    NumRows is GridLength // NumCols,
-    between(1, NumRows, Row),
-    between(1, NumCols, Col),
-    index(Grid, Row, Col, NumCols, Index),
-    nth0(Index, Grid, Num),
-    Num \= '-',
-    find_l_shape(Grid, Row, Col, NumCols, Num, Pattern).
-
-find_any_vertical_pattern(Grid, NumCols, Pattern) :-
-    length(Grid, GridLength),
-    NumRows is GridLength // NumCols,
-    between(1, NumRows, Row),
-    between(1, NumCols, Col),
-    index(Grid, Row, Col, NumCols, Index),
-    nth0(Index, Grid, Num),
-    Num \= '-',
-    find_vertical_line(Grid, Row, Col, NumCols, Num, Pattern).
-
-find_any_horizontal_pattern(Grid, NumCols, Pattern) :-
-    length(Grid, GridLength),
-    NumRows is GridLength // NumCols,
-    between(1, NumRows, Row),
-    between(1, NumCols, Col),
-    index(Grid, Row, Col, NumCols, Index),
-    nth0(Index, Grid, Num),
-    Num \= '-',
-    find_horizontal_line(Grid, Row, Col, NumCols, Num, Pattern).
-
-% get_all_used_positions(+Patterns, -AllPositions)
-get_all_used_positions(Patterns, AllPositions) :-
-    findall(Pos, (member(Pattern, Patterns), 
-                  get_pattern_positions(Pattern, Positions),
-                  member(Pos, Positions)), AllPositions).
-
-% positions_overlap(+Positions1, +Positions2)
-positions_overlap(Positions1, Positions2) :-
-    member(Pos, Positions1),
-    member(Pos, Positions2),
-    !.
-
-% get_pattern_positions(+Pattern, -Positions)
-get_pattern_positions(horizontal_line(_, Positions), Positions).
-get_pattern_positions(vertical_line(_, Positions), Positions).
-get_pattern_positions(l_shape(_, Positions), Positions).
-get_pattern_positions(t_shape(_, Positions), Positions).
-
-% process_all_patterns_simultaneously(+Grid, +Patterns, +NumCols, -NewGrid, -TotalNewValue)
-process_all_patterns_simultaneously(Grid, Patterns, NumCols, NewGrid, TotalNewValue) :-
-    process_patterns_list(Grid, Patterns, NumCols, NewGrid, 0, TotalNewValue).
-
-% process_patterns_list(+Grid, +Patterns, +NumCols, -NewGrid, +AccValue, -TotalValue)
-process_patterns_list(Grid, [], _, Grid, TotalValue, TotalValue).
-process_patterns_list(Grid, [Pattern|RestPatterns], NumCols, FinalGrid, AccValue, TotalValue) :-
-    process_pattern(Grid, Pattern, NumCols, TempGrid, NewValue, _, _),
+% process_patterns_list(+Grid, +Patterns, +NumCols, +PriorityCol, -NewGrid, +AccValue, -TotalValue, -NewPriorityCol)
+process_patterns_list(Grid, [], _, PriorityCol, Grid, TotalValue, TotalValue, PriorityCol).
+process_patterns_list(Grid, [Pattern|RestPatterns], NumCols, PriorityCol, FinalGrid, AccValue, TotalValue, FinalPriorityCol) :-
+    process_pattern(Grid, Pattern, NumCols, PriorityCol, TempGrid, NewValue, _, _, UpdatedPriorityCol),
     NewAccValue is AccValue + NewValue,
-    process_patterns_list(TempGrid, RestPatterns, NumCols, FinalGrid, NewAccValue, TotalValue).
+    process_patterns_list(TempGrid, RestPatterns, NumCols, UpdatedPriorityCol, FinalGrid, NewAccValue, TotalValue, FinalPriorityCol).
 
 %find_horizontal_line(+Grid, +Row, +Col, +NumCols, +Num, -Pattern)
 find_horizontal_line(Grid, Row, Col, NumCols, Num, horizontal_line(Num, Positions)) :-
@@ -486,19 +401,26 @@ check_position(Grid, Row, Col, NumCols, Num) :-
     index(Grid, Row, Col, NumCols, Index),
     nth0(Index, Grid, Num).
 
-%process_pattern(+Grid, +Pattern, +NumCols, -NewGrid, -NewValue, -NewRow, -NewCol)
-process_pattern(Grid, horizontal_line(Num, Positions), NumCols, NewGrid, NewValue, NewRow, NewCol) :-
+%process_pattern(+Grid, +Pattern, +NumCols, +PriorityCol, -NewGrid, -NewValue, -NewRow, -NewCol, -UpdatedPriorityCol)
+process_pattern(Grid, horizontal_line(Num, Positions), NumCols, PriorityCol, NewGrid, NewValue, NewRow, NewCol, PriorityCol) :-
     length(Positions, Count),
     NewValue is Num * (2 ^ (Count - 1)),
     Positions = [[Row, FirstCol]|_],
     last(Positions, [_, LastCol]),
-    NewCol is (FirstCol + LastCol) // 2,
     NewRow = Row,
+    
+    % Lógica clave: usar la columna prioritaria si está dentro del rango
+    (   PriorityCol >= FirstCol, PriorityCol =< LastCol ->
+        NewCol = PriorityCol
+    ;   % Si no está en el rango, usar el centro como antes
+        NewCol is (FirstCol + LastCol) // 2
+    ),
+    
     clear_positions(Grid, Positions, NumCols, TempGrid),
     index(Grid, NewRow, NewCol, NumCols, NewIndex),
     replace_at(TempGrid, NewIndex, NewValue, NewGrid).
 
-process_pattern(Grid, vertical_line(Num, Positions), NumCols, NewGrid, NewValue, NewRow, NewCol) :-
+process_pattern(Grid, vertical_line(Num, Positions), NumCols, _, NewGrid, NewValue, NewRow, NewCol, NewCol) :-
     length(Positions, Count),
     NewValue is Num * (2 ^ (Count - 1)),
     Positions = [[FirstRow, Col]|_],
@@ -509,7 +431,7 @@ process_pattern(Grid, vertical_line(Num, Positions), NumCols, NewGrid, NewValue,
     index(Grid, NewRow, NewCol, NumCols, NewIndex),
     replace_at(TempGrid, NewIndex, NewValue, NewGrid).
 
-process_pattern(Grid, l_shape(Num, Positions), NumCols, NewGrid, NewValue, NewRow, NewCol) :-
+process_pattern(Grid, l_shape(Num, Positions), NumCols, PriorityCol, NewGrid, NewValue, NewRow, NewCol, PriorityCol) :-
     length(Positions, Count),
     NewValue is Num * (2 ^ (Count - 1)),
     Positions = [[Row, Col]|_],
@@ -519,7 +441,7 @@ process_pattern(Grid, l_shape(Num, Positions), NumCols, NewGrid, NewValue, NewRo
     index(Grid, NewRow, NewCol, NumCols, NewIndex),
     replace_at(TempGrid, NewIndex, NewValue, NewGrid).
 
-process_pattern(Grid, t_shape(Num, Positions), NumCols, NewGrid, NewValue, NewRow, NewCol) :-
+process_pattern(Grid, t_shape(Num, Positions), NumCols, PriorityCol, NewGrid, NewValue, NewRow, NewCol, PriorityCol) :-
     length(Positions, Count),
     NewValue is Num * (2 ^ (Count - 1)),
     Positions = [[Row, Col]|_],
@@ -576,39 +498,8 @@ replace_eliminated_blocks([Block|RestGrid], EliminatedBlocks, [NewBlock|RestNewG
     ),
     replace_eliminated_blocks(RestGrid, EliminatedBlocks, RestNewGrid).
 
-% process_elimination_and_combinations(+Grid, +NumCols, -Effects)
-% Procesa eliminaciones y nuevas combinaciones recursivamente
-process_elimination_and_combinations(Grid, NumCols, Effects) :-
-    % Eliminar bloques que ya no están permitidos
-    eliminate_outdated_blocks(Grid, NumCols, GridAfterElimination, EliminatedBlocks),
-    
-    (   EliminatedBlocks = [] ->
-        % No hubo eliminaciones, terminar
-        Effects = []
-    ;   % Hubo eliminaciones, continuar procesando
-        apply_upward_gravity(GridAfterElimination, NumCols, GridAfterGravity),
-        EliminationEffect = effect(GridAfterElimination, [eliminatedBlocks(EliminatedBlocks)]),
-        GravityEffect = effect(GridAfterGravity, []),
-        
-        % Verificar si hay nuevas combinaciones después de la gravedad
-        process_combinations_with_gravity(GridAfterGravity, NumCols, NewCombinationEffects),
-        
-        (   NewCombinationEffects = [] ->
-            % No hay nuevas combinaciones
-            Effects = [EliminationEffect, GravityEffect]
-        ;   % Hay nuevas combinaciones, obtener la grilla final y continuar recursivamente
-            last_grid_from_effects(NewCombinationEffects, FinalGridAfterNewCombinations),
-            process_elimination_and_combinations(FinalGridAfterNewCombinations, NumCols, MoreEliminationEffects),
-            
-            % Combinar todos los efectos
-            append([EliminationEffect, GravityEffect], NewCombinationEffects, TempEffects),
-            append(TempEffects, MoreEliminationEffects, Effects)
-        )
-    ).
-
-% process_elimination_and_combinations_with_combo(+Grid, +NumCols, -Effects, -ComboCount)
-% Procesa eliminaciones y nuevas combinaciones recursivamente contando combos
-process_elimination_and_combinations_with_combo(Grid, NumCols, Effects, ComboCount) :-
+% process_elimination_and_combinations(+Grid, +NumCols, +PriorityCol, -Effects, -ComboCount)
+process_elimination_and_combinations(Grid, NumCols, PriorityCol, Effects, ComboCount) :-
     % Eliminar bloques que ya no están permitidos
     eliminate_outdated_blocks(Grid, NumCols, GridAfterElimination, EliminatedBlocks),
     
@@ -622,7 +513,7 @@ process_elimination_and_combinations_with_combo(Grid, NumCols, Effects, ComboCou
         GravityEffect = effect(GridAfterGravity, []),
         
         % Verificar si hay nuevas combinaciones después de la gravedad con combo
-        process_combinations_with_gravity_and_combo(GridAfterGravity, NumCols, NewCombinationEffects, NewComboCount),
+        process_combinations_with_gravity(GridAfterGravity, NumCols, PriorityCol, NewCombinationEffects, NewComboCount),
         
         (   NewCombinationEffects = [] ->
             % No hay nuevas combinaciones
@@ -630,7 +521,7 @@ process_elimination_and_combinations_with_combo(Grid, NumCols, Effects, ComboCou
             ComboCount = 0
         ;   % Hay nuevas combinaciones, obtener la grilla final y continuar recursivamente
             last_grid_from_effects(NewCombinationEffects, FinalGridAfterNewCombinations),
-            process_elimination_and_combinations_with_combo(FinalGridAfterNewCombinations, NumCols, MoreEliminationEffects, MoreComboCount),
+            process_elimination_and_combinations(FinalGridAfterNewCombinations, NumCols, PriorityCol, MoreEliminationEffects, MoreComboCount),
             
             % Combinar todos los efectos y sumar combos
             append([EliminationEffect, GravityEffect], NewCombinationEffects, TempEffects),

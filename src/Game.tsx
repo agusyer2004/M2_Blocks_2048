@@ -83,7 +83,7 @@ function Game() {
     }
   
     const gridS = JSON.stringify(grid).replace(/"/g, '');
-    const queryS = `shootWithCombo(${shootBlock}, ${lane}, ${gridS}, ${numOfColumns}, Effects, ComboCount)`;
+    const queryS = `shoot(${shootBlock}, ${lane}, ${gridS}, ${numOfColumns}, Effects, ComboCount)`;
     setWaiting(true);
     const response = await pengine.query(queryS);    
     if (response) {      
@@ -145,7 +145,7 @@ function Game() {
       return Promise.resolve();
     }
     
-    await delay(1000);
+    await delay(600);
     return animateEffect(restEffects);
   }
 
