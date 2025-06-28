@@ -59,18 +59,11 @@ function Game() {
   const [waiting, setWaiting] = useState<boolean>(false);
   const [blockChangeMessages, setBlockChangeMessages] = useState<BlockChangeMessage[]>([]);
   const [blockChangeTimer, setBlockChangeTimer] = useState<number | null>(null);
-
-  
-  // ESTADOS PARA HINTS (anteriormente en HintSystem)
   const [showHints, setShowHints] = useState<boolean>(false);
   const [hintUsed, setHintUsed] = useState<boolean>(false);
   const [hints, setHints] = useState<Hint[]>([]);
   const [hintsVisible, setHintsVisible] = useState<boolean>(false);
-
-  // ESTADOS PARA MAX BLOCK DISPLAY (anteriormente en MaxBlockDisplay)
   const [maxValue, setMaxValue] = useState<number>(0);
-
-  // ESTADOS PARA MENSAJES DE BLOQUES ELIMINADOS
   const [eliminatedMessage, setEliminatedMessage] = useState<string | null>(null);
   const [eliminatedTimer, setEliminatedTimer] = useState<number | null>(null);
 
@@ -84,7 +77,6 @@ function Game() {
     }
   }, [pengine]);
 
-  // Cleanup del timer cuando el componente se desmonta
   useEffect(() => {
   return () => {
     if (nextBlockTimer) {
@@ -96,14 +88,12 @@ function Game() {
   };
 }, [nextBlockTimer, comboTimer]);
 
-  // EFECTO PARA MANEJAR HINTS (anteriormente en HintSystem)
   useEffect(() => {
     if (showHints && !waiting && shootBlock && grid) {
       fetchHints();
     }
   }, [showHints]);
 
-  // EFECTO PARA ACTUALIZAR MAX BLOCK (anteriormente en MaxBlockDisplay)
   useEffect(() => {
     if (grid) {
       const newMaxValue = findMaxValue(grid);
@@ -122,7 +112,6 @@ function Game() {
     setShootBlock(response['Block']);
     setNumOfColumns(response['NumOfColumns']);
     
-    // Generar el próximo bloque también
     await generateNextBlock(response['Grid']);
   }
 
@@ -131,7 +120,7 @@ function Game() {
       const gridS = JSON.stringify(currentGrid).replace(/"/g, '');
       const queryS = `maxBlock(${gridS}, Max), allowed_range(Max, Range), member(${block}, Range)`;
       const response = await pengine!.query(queryS);
-      return !!response; // Si la query tiene éxito, el bloque está en el rango
+      return !!response; 
     } catch (error) {
       console.error('Error verificando rango válido:', error);
       return false;
@@ -247,7 +236,6 @@ function Game() {
           if (newBlockResponse && newBlockResponse['Block']) {
             setShootBlock(newBlockResponse['Block']);
           } else {
-            // Fallback
             setShootBlock(2);
           }
         }
@@ -310,7 +298,6 @@ function Game() {
 
   setBlockChangeMessages(prev => [...prev, newMessage]);
 
-  // Remover el mensaje después de 3 segundos
   setTimeout(() => {
     setBlockChangeMessages(prev => prev.filter(msg => msg.id !== newMessage.id));
   }, 3000);
@@ -389,7 +376,7 @@ function Game() {
       <div className="header">
         <div className="score">{score}</div>
         
-        {/* MAX BLOCK DISPLAY INTEGRADO (anteriormente MaxBlockDisplay) */}
+        {}
         {maxValue > 0 && (
           <div className="max-block-display">
             <span className="max-block-label">Bloque máximo:</span>
@@ -398,7 +385,7 @@ function Game() {
         )}
       </div>
       
-      {/* Mensaje de combo */}
+      {}
       {comboMessage && (
         <div className="combo-message">
           {comboMessage}
@@ -409,15 +396,15 @@ function Game() {
           key={msg.id}
           className={`block-change-message ${msg.type}`}
           style={{
-            top: `${20 + (index * 8)}%`, // Apilar mensajes verticalmente
-            animationDelay: `${index * 0.1}s` // Pequeño delay entre animaciones
+            top: `${20 + (index * 8)}%`, 
+            animationDelay: `${index * 0.1}s` 
           }}
         >
           {msg.message}
         </div>
       ))}
       
-      {/* Contenedor con posición relativa para hints */}
+      {}
       <div style={{ position: 'relative' }}>
         <Board
           grid={grid}
@@ -425,7 +412,7 @@ function Game() {
           onLaneClick={handleLaneClick}
         />
         
-        {/* SISTEMA DE HINTS INTEGRADO (anteriormente HintSystem) */}
+        {}
         <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none', zIndex: 100 }}>
           {hints.map((hint, index) => {
             const leftPosition = ((hint.column - 1) / numOfColumns!) * 100 + (100 / numOfColumns! / 2);
@@ -474,7 +461,7 @@ function Game() {
           )}
         </div>
         <div className='footer-buttons'>
-          {/* Botón hint como booster de un solo uso */}
+          {}
           <button 
             className='footer-button'
             onClick={handleHintClick}

@@ -284,7 +284,7 @@ html {
     min-width: 30px;
   }
 
-  /* Mensaje de bloques eliminados */
+  
 .eliminated-message {
   position: absolute;
   top: 50%;
@@ -331,7 +331,7 @@ html {
 }
 }
 
-/* Mensaje de cambios de bloque */
+
 .block-change-message {
   position: absolute;
   left: 50%;
@@ -350,11 +350,10 @@ html {
   text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6);
   text-align: center;
   min-width: 250px;
-  /* Transición suave para movimientos */
   transition: top 0.3s ease-in-out;
 }
 
-/* Variante para bloques eliminados */
+
 .block-change-message.removed {
   background: linear-gradient(45deg, #8B0000, #000000);
   color: rgb(255, 69, 58);
@@ -362,7 +361,7 @@ html {
   box-shadow: 0 0 20px rgba(255, 69, 58, 0.6);
 }
 
-/* Variante para bloques añadidos */
+
 .block-change-message.added {
   background: linear-gradient(45deg, #0a4d3a, #1a1a2e);
   color: #2ed573;
