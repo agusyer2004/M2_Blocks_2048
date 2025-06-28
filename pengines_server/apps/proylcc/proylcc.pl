@@ -54,11 +54,9 @@ maxBlock_aux([H|T], Acc, Max) :-
     H =< Acc,
     maxBlock_aux(T, Acc, Max).
 
-/**
- * shoot(+Block, +Column, +Grid, +NumOfColumns, -Effects, -ComboCount). 
- * Effects es la lista de efectos representando el resultado de insertar Block en Column
- * y procesar todas las combinaciones resultantes, con gravedad aplicada después de cada combinación.
- */
+
+%shoot(+Block, +Column, +Grid, +NumOfColumns, -Effects, -ComboCount). 
+
 shoot(Number, ColumnIndex, Grid, NumCols, Effects, ComboCount) :-
     insert_number(Grid, ColumnIndex, NumCols, Number, GridAfterInsert, _),
     EffectsStep1 = effect(GridAfterInsert, []),

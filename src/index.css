@@ -283,4 +283,50 @@ html {
     padding: 3px 8px;
     min-width: 30px;
   }
+
+  /* Mensaje de bloques eliminados */
+.eliminated-message {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(45deg, #8B0000, #000000);
+  color: rgb(255, 69, 58);
+  font-size: 18px;
+  font-weight: bold;
+  font-family: "Century Gothic", Futura, sans-serif;
+  padding: 18px 35px;
+  border-radius: 12px;
+  border: 3px solid #8B0000;
+  box-shadow: 0 0 25px rgba(255, 69, 58, 0.7);
+  z-index: 999;
+  animation: eliminatedPopIn 0.3s ease-out, eliminatedPulse 2.7s ease-in-out 0.3s;
+  text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.6);
+  text-align: center;
+}
+
+@keyframes eliminatedPopIn {
+  0% {
+    transform: translate(-50%, -50%) scale(0.3);
+    opacity: 0;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes eliminatedPulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+    box-shadow: 0 0 25px rgba(255, 69, 58, 0.7);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.05);
+    box-shadow: 0 0 35px rgba(255, 69, 58, 0.9);
+  }
+}
 }

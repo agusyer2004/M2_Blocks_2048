@@ -3,7 +3,6 @@ import PengineClient, { PrologTerm } from './PengineClient';
 import Board from './Board';
 import Block from './Block';
 import { delay } from './util';
-import MaxBlockDisplay from './MaxBlockDisplay';
 
 export type Grid = (number | "-")[];
 interface EffectTerm extends PrologTerm {
@@ -49,6 +48,13 @@ function Game() {
   const [hints, setHints] = useState<Hint[]>([]);
   const [hintsVisible, setHintsVisible] = useState<boolean>(false);
 
+  // ESTADOS PARA MAX BLOCK DISPLAY (anteriormente en MaxBlockDisplay)
+  const [maxValue, setMaxValue] = useState<number>(0);
+
+  // ESTADOS PARA MENSAJES DE BLOQUES ELIMINADOS
+  const [eliminatedMessage, setEliminatedMessage] = useState<string | null>(null);
+  const [eliminatedTimer, setEliminatedTimer] = useState<number | null>(null);
+
   useEffect(() => {
     connectToPenginesServer();
   }, []);
@@ -77,6 +83,14 @@ function Game() {
       fetchHints();
     }
   }, [showHints]);
+
+  // EFECTO PARA ACTUALIZAR MAX BLOCK (anteriormente en MaxBlockDisplay)
+  useEffect(() => {
+    if (grid) {
+      const newMaxValue = findMaxValue(grid);
+      setMaxValue(newMaxValue);
+    }
+  }, [grid]);
 
   async function connectToPenginesServer() {
     setPengine(await PengineClient.create()); 
@@ -113,6 +127,19 @@ function Game() {
     if (response) {
       setNextBlock(response['Block']);
     }
+  }
+
+  // FUNCIÓN PARA ENCONTRAR VALOR MÁXIMO (anteriormente en MaxBlockDisplay)
+  function findMaxValue(gameGrid: Grid): number {
+    let max = 0;
+    
+    gameGrid.forEach(cell => {
+      if (typeof cell === 'number' && cell > max) {
+        max = cell;
+      }
+    });
+    
+    return max;
   }
 
   // FUNCIÓN PARA OBTENER HINTS (anteriormente en HintSystem)
@@ -251,6 +278,10 @@ function Game() {
           const eliminatedBlocks = args[0];
           console.log(`Bloques eliminados: ${eliminatedBlocks.join(', ')}`);
           break;
+        case 'blocksRemoved':
+          const removedBlocks = args[0];
+          console.log(`Notificación: Bloques ${removedBlocks.join(', ')} fueron eliminados`);
+          break;
         default:
           break;
       }
@@ -287,6 +318,7 @@ function Game() {
       setComboTimer(timerId);
     }
   }
+
 
   // Función del hint como booster de un solo uso
   function handleHintClick() {
@@ -336,7 +368,14 @@ function Game() {
     <div className="game">
       <div className="header">
         <div className="score">{score}</div>
-        <MaxBlockDisplay grid={grid} />
+        
+        {/* MAX BLOCK DISPLAY INTEGRADO (anteriormente MaxBlockDisplay) */}
+        {maxValue > 0 && (
+          <div className="max-block-display">
+            <span className="max-block-label">Bloque máximo:</span>
+            <span className="max-block-value">{maxValue}</span>
+          </div>
+        )}
       </div>
       
       {/* Mensaje de combo */}
