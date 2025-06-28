@@ -58,14 +58,34 @@ maxBlock_aux([H|T], Acc, Max) :-
 %shoot(+Block, +Column, +Grid, +NumOfColumns, -Effects, -ComboCount). 
 
 shoot(Number, ColumnIndex, Grid, NumCols, Effects, ComboCount) :-
+    % Capturar el rango ANTES del disparo
+    maxBlock(Grid, OldMax),
+    allowed_range(OldMax, OldRange),
+    
+    % Proceso normal de disparo
     insert_number(Grid, ColumnIndex, NumCols, Number, GridAfterInsert, _),
     EffectsStep1 = effect(GridAfterInsert, []),
     process_combinations_with_gravity(GridAfterInsert, NumCols, ColumnIndex, CombinationEffects, CombinationCombo),
     last_grid_from_effects([EffectsStep1|CombinationEffects], FinalGrid),
+    
+    % Proceso normal de eliminaciones (sin cambios)
     process_elimination_and_combinations(FinalGrid, NumCols, ColumnIndex, EliminationEffects, EliminationCombo),
+    
+    % Obtener la grilla final después de todas las eliminaciones
+    (   EliminationEffects = [] ->
+        FinalGridAfterEliminations = FinalGrid
+    ;   last_grid_from_effects(EliminationEffects, FinalGridAfterEliminations)
+    ),
+    
+    % Detectar cambios en el rango DESPUÉS de las eliminaciones
+    maxBlock(FinalGridAfterEliminations, NewMax),
+    allowed_range(NewMax, NewRange),
+    detect_range_changes_and_create_notifications(OldRange, NewRange, EliminationEffects, FinalEliminationEffects),
+    
+    % Combinar todos los efectos
     ComboCount is CombinationCombo + EliminationCombo,
     append([EffectsStep1], CombinationEffects, TempEffects),
-    append(TempEffects, EliminationEffects, Effects).
+    append(TempEffects, FinalEliminationEffects, Effects).
 
 insert_number(Grid, Column, NumCols, Num, NewGrid, RowIndex) :-
     find_insert_row(Grid, Column, NumCols, 1, RowIndex),
@@ -602,3 +622,79 @@ extract_eliminated_from_actions([eliminatedBlocks(Blocks)|Rest], AllEliminated) 
     append(Blocks, RestEliminated, AllEliminated).
 extract_eliminated_from_actions([_|Rest], Eliminated) :-
     extract_eliminated_from_actions(Rest, Eliminated).
+
+% Detectar cambios de rango y crear notificaciones si es necesario
+% detect_range_changes_and_create_notifications(+OldRange, +NewRange, +EliminationEffects, -FinalEffects)
+detect_range_changes_and_create_notifications(OldRange, NewRange, EliminationEffects, FinalEffects) :-
+    % Verificar si hubo cambios en el rango
+    (   ranges_are_different(OldRange, NewRange) ->
+        % Hubo cambios, determinar qué bloque se eliminó y cuál se añadió
+        find_removed_block(OldRange, NewRange, RemovedBlock),
+        find_added_block(OldRange, NewRange, AddedBlock),
+        
+        % Añadir notificaciones a los efectos existentes
+        add_range_notifications_to_effects(EliminationEffects, RemovedBlock, AddedBlock, FinalEffects)
+    ;   
+        % No hubo cambios, mantener efectos originales
+        FinalEffects = EliminationEffects
+    ).
+
+% Verificar si dos rangos son diferentes
+% ranges_are_different(+Range1, +Range2)
+ranges_are_different(Range1, Range2) :-
+    \+ (length(Range1, Len1), length(Range2, Len2), Len1 = Len2,
+        forall(member(X, Range1), member(X, Range2)),
+        forall(member(Y, Range2), member(Y, Range1))).
+
+% Encontrar el bloque que fue removido del rango
+% find_removed_block(+OldRange, +NewRange, -RemovedBlock)
+find_removed_block(OldRange, NewRange, RemovedBlock) :-
+    member(RemovedBlock, OldRange),
+    \+ member(RemovedBlock, NewRange),
+    !.
+find_removed_block(_, _, none).
+
+% Encontrar el bloque que fue añadido al rango
+% find_added_block(+OldRange, +NewRange, -AddedBlock)
+find_added_block(OldRange, NewRange, AddedBlock) :-
+    member(AddedBlock, NewRange),
+    \+ member(AddedBlock, OldRange),
+    !.
+find_added_block(_, _, none).
+
+% Añadir notificaciones de cambio de rango a los efectos existentes
+% add_range_notifications_to_effects(+EliminationEffects, +RemovedBlock, +AddedBlock, -FinalEffects)
+add_range_notifications_to_effects([], RemovedBlock, AddedBlock, [NotificationEffect]) :-
+    % Si no hay efectos de eliminación, crear un efecto solo con notificaciones
+    create_range_notification_actions(RemovedBlock, AddedBlock, Actions),
+    (   Actions = [] ->
+        NotificationEffect = effect([], [])  % Efecto vacío si no hay notificaciones
+    ;   NotificationEffect = effect([], Actions)
+    ).
+
+add_range_notifications_to_effects([LastEffect|RestEffects], RemovedBlock, AddedBlock, FinalEffects) :-
+    RestEffects = [],  % Es el último efecto
+    !,
+    % Añadir notificaciones al último efecto
+    LastEffect = effect(Grid, ExistingActions),
+    create_range_notification_actions(RemovedBlock, AddedBlock, NewActions),
+    append(ExistingActions, NewActions, AllActions),
+    ModifiedLastEffect = effect(Grid, AllActions),
+    append(RestEffects, [ModifiedLastEffect], FinalEffects).
+
+add_range_notifications_to_effects([Effect|RestEffects], RemovedBlock, AddedBlock, [Effect|FinalRestEffects]) :-
+    % No es el último efecto, continuar recursivamente
+    add_range_notifications_to_effects(RestEffects, RemovedBlock, AddedBlock, FinalRestEffects).
+
+% Crear acciones de notificación para cambios de rango
+% create_range_notification_actions(+RemovedBlock, +AddedBlock, -Actions)
+create_range_notification_actions(RemovedBlock, AddedBlock, Actions) :-
+    (   RemovedBlock \= none ->
+        RemovedAction = [blockRemoved(RemovedBlock)]
+    ;   RemovedAction = []
+    ),
+    (   AddedBlock \= none ->
+        AddedAction = [blockAdded(AddedBlock)]
+    ;   AddedAction = []
+    ),
+    append(RemovedAction, AddedAction, Actions).

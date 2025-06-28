@@ -330,3 +330,65 @@ html {
   }
 }
 }
+
+/* Mensaje de cambios de bloque */
+.block-change-message {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(45deg, #1a1a2e, #16213e);
+  color: #00d2d3;
+  font-size: 16px;
+  font-weight: bold;
+  font-family: "Century Gothic", Futura, sans-serif;
+  padding: 15px 30px;
+  border-radius: 10px;
+  border: 2px solid #00d2d3;
+  box-shadow: 0 0 20px rgba(0, 210, 211, 0.6);
+  z-index: 998;
+  animation: blockChangePopIn 0.3s ease-out, blockChangePulse 2.7s ease-in-out 0.3s;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.6);
+  text-align: center;
+  min-width: 250px;
+  /* Transición suave para movimientos */
+  transition: top 0.3s ease-in-out;
+}
+
+/* Variante para bloques eliminados */
+.block-change-message.removed {
+  background: linear-gradient(45deg, #8B0000, #000000);
+  color: rgb(255, 69, 58);
+  border-color: #8B0000;
+  box-shadow: 0 0 20px rgba(255, 69, 58, 0.6);
+}
+
+/* Variante para bloques añadidos */
+.block-change-message.added {
+  background: linear-gradient(45deg, #0a4d3a, #1a1a2e);
+  color: #2ed573;
+  border-color: #2ed573;
+  box-shadow: 0 0 20px rgba(46, 213, 115, 0.6);
+}
+
+@keyframes blockChangePopIn {
+  0% {
+    transform: translate(-50%, -50%) scale(0.3);
+    opacity: 0;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.1);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes blockChangePulse {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+}

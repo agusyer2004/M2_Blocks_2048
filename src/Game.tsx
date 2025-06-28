@@ -10,13 +10,29 @@ interface EffectTerm extends PrologTerm {
   args: [Grid, EffectInfoTerm[]];
 }
 
-type EffectInfoTerm = NewBlockTerm | PrologTerm;
+type EffectInfoTerm = NewBlockTerm | BlockRemovedTerm | BlockAddedTerm | PrologTerm;
+
+interface BlockRemovedTerm extends PrologTerm {
+  functor: "blockRemoved";
+  args: [number];
+}
+
+interface BlockAddedTerm extends PrologTerm {
+  functor: "blockAdded";
+  args: [number];
+}
 interface NewBlockTerm extends PrologTerm {
   functor: "newBlock";
   args: [number];
 }
 
-// INTERFACES PARA HINTS (anteriormente en HintSystem)
+interface BlockChangeMessage {
+  id: string;
+  message: string;
+  type: 'removed' | 'added';
+  timestamp: number;
+}
+
 interface HintInfo {
   highestBlock: number;
   comboCount: number;
@@ -41,6 +57,9 @@ function Game() {
   const [comboMessage, setComboMessage] = useState<string | null>(null);
   const [comboTimer, setComboTimer] = useState<number | null>(null);
   const [waiting, setWaiting] = useState<boolean>(false);
+  const [blockChangeMessages, setBlockChangeMessages] = useState<BlockChangeMessage[]>([]);
+  const [blockChangeTimer, setBlockChangeTimer] = useState<number | null>(null);
+
   
   // ESTADOS PARA HINTS (anteriormente en HintSystem)
   const [showHints, setShowHints] = useState<boolean>(false);
@@ -67,15 +86,15 @@ function Game() {
 
   // Cleanup del timer cuando el componente se desmonta
   useEffect(() => {
-    return () => {
-      if (nextBlockTimer) {
-        window.clearInterval(nextBlockTimer);
-      }
-      if (comboTimer) {
-        window.clearTimeout(comboTimer);
-      }
-    };
-  }, [nextBlockTimer, comboTimer]);
+  return () => {
+    if (nextBlockTimer) {
+      window.clearInterval(nextBlockTimer);
+    }
+    if (comboTimer) {
+      window.clearTimeout(comboTimer);
+    }
+  };
+}, [nextBlockTimer, comboTimer]);
 
   // EFECTO PARA MANEJAR HINTS (anteriormente en HintSystem)
   useEffect(() => {
@@ -107,7 +126,6 @@ function Game() {
     await generateNextBlock(response['Grid']);
   }
 
-  // NUEVA función para verificar si un bloque está en el rango válido
   async function verifyBlockIsInValidRange(currentGrid: Grid, block: number): Promise<boolean> {
     try {
       const gridS = JSON.stringify(currentGrid).replace(/"/g, '');
@@ -129,7 +147,6 @@ function Game() {
     }
   }
 
-  // FUNCIÓN PARA ENCONTRAR VALOR MÁXIMO (anteriormente en MaxBlockDisplay)
   function findMaxValue(gameGrid: Grid): number {
     let max = 0;
     
@@ -142,7 +159,6 @@ function Game() {
     return max;
   }
 
-  // FUNCIÓN PARA OBTENER HINTS (anteriormente en HintSystem)
   async function fetchHints() {
     if (!shootBlock || !grid || waiting) return;
     
@@ -193,7 +209,6 @@ function Game() {
     }
   }
 
-  // FUNCIÓN HELPER PARA COLOR DE HINTS (anteriormente en HintSystem)
   function getHintColor(comboCount: number) {
     if (comboCount > 1) return '#f59e0b';
     if (comboCount > 0) return '#eab308';
@@ -210,27 +225,21 @@ function Game() {
     setWaiting(true);
     const response = await pengine.query(queryS);    
     if (response) {      
-      // Animar efectos primero
       await animateEffect(response['Effects']);
       
-      // Mostrar mensaje de combo total si hay alguno
       if (response['ComboCount'] && response['ComboCount'] > 0) {
         showComboMessage(response['ComboCount']);
       }
       
-      // Obtener la grilla final de los efectos
       const effects = response['Effects'];
       const lastEffect = effects[effects.length - 1];
       const finalGrid = lastEffect.args[0];
       
-      // Verificar si nextBlock está en el rango válido de la grilla final
       if (nextBlock) {
         const isNextBlockValid = await verifyBlockIsInValidRange(finalGrid, nextBlock);
         if (isNextBlockValid) {
-          // El nextBlock es válido, usarlo
           setShootBlock(nextBlock);
         } else {
-          // El nextBlock no es válido, generar uno nuevo y usarlo
           console.log(`NextBlock ${nextBlock} no es válido para la grilla final, generando nuevo...`);
           const gridS = JSON.stringify(finalGrid).replace(/"/g, '');
           const queryS = `randomBlock(${gridS}, Block)`;
@@ -244,10 +253,7 @@ function Game() {
         }
       }
       
-      // Generar un nuevo próximo bloque basado en la grilla final
       await generateNextBlock(finalGrid);
-      
-      // Resetear hint usado después de cada jugada
       setHintUsed(false);
     } else {
       setWaiting(false);
@@ -264,29 +270,51 @@ function Game() {
     const [effectGrid, effectInfo] = effect.args;
     setGrid(effectGrid);
     
-    effectInfo.forEach((effectInfoItem) => {
-      const { functor, args } = effectInfoItem;
-      switch (functor) {
-        case 'newBlock':
-          setScore(score => score + args[0]);
-          break;
-        case 'combo':
-          const comboCount = args[0];
-          console.log(`¡${comboCount} combinaciones en este paso!`);
-          break;
-        case 'eliminatedBlocks':
-          const eliminatedBlocks = args[0];
-          console.log(`Bloques eliminados: ${eliminatedBlocks.join(', ')}`);
-          break;
-        case 'blocksRemoved':
-          const removedBlocks = args[0];
-          console.log(`Notificación: Bloques ${removedBlocks.join(', ')} fueron eliminados`);
-          break;
-        default:
-          break;
-      }
-    });
+   effectInfo.forEach((effectInfoItem) => {
+  const { functor, args } = effectInfoItem;
+  switch (functor) {
+    case 'newBlock':
+      setScore(score => score + args[0]);
+      break;
+    case 'combo':
+      const comboCount = args[0];
+      console.log(`¡${comboCount} combinaciones en este paso!`);
+      break;
+    case 'eliminatedBlocks':
+      const eliminatedBlocks = args[0];
+      console.log(`Bloques eliminados de la grilla: ${eliminatedBlocks.join(', ')}`);
+      break;
+    case 'blockRemoved':
+      const removedBlock = args[0];
+      console.log(`🔴 Bloque ${removedBlock} eliminado del rango de disparo`);
+      addBlockChangeMessage(`Bloque ${removedBlock} eliminado del rango`, 'removed');
+      break;
+    case 'blockAdded':
+      const addedBlock = args[0];
+      console.log(`🟢 Nuevo bloque ${addedBlock} añadido al rango de disparo`);
+      addBlockChangeMessage(`¡Nuevo bloque ${addedBlock} disponible!`, 'added');
+      break;
+    default:
+      break;
+  }
+});
     
+
+  function addBlockChangeMessage(message: string, type: 'removed' | 'added') {
+  const newMessage: BlockChangeMessage = {
+    id: `${Date.now()}-${Math.random()}`,
+    message,
+    type,
+    timestamp: Date.now()
+  };
+
+  setBlockChangeMessages(prev => [...prev, newMessage]);
+
+  // Remover el mensaje después de 3 segundos
+  setTimeout(() => {
+    setBlockChangeMessages(prev => prev.filter(msg => msg.id !== newMessage.id));
+  }, 3000);
+}
     const restEffects = effects.slice(1);
     if (restEffects.length === 0) {
       setWaiting(false);
@@ -299,17 +327,14 @@ function Game() {
   
 
   function showComboMessage(comboCount: number) {
-    // Limpiar timer anterior si existe
     if (comboTimer) {
       window.clearTimeout(comboTimer);
     }
 
-    // Mostrar mensaje de combo total
     if (comboCount > 1) {
       const message = `¡${comboCount} COMBINACIONES!`;
       setComboMessage(message);
-      
-      // Ocultar mensaje después de 3 segundos
+
       const timerId = window.setTimeout(() => {
         setComboMessage(null);
         setComboTimer(null);
@@ -320,7 +345,6 @@ function Game() {
   }
 
 
-  // Función del hint como booster de un solo uso
   function handleHintClick() {
     if (waiting || hintUsed) return;
     
@@ -329,23 +353,20 @@ function Game() {
     setShowHints(true);
   }
 
-  // Función para cuando los hints terminan de mostrarse
   function handleHintsComplete() {
     setShowHints(false);
   }
 
   function handleNextBlockClick() {
-    if (nextBlockTimer) return; // Si ya hay un timer activo, no hacer nada
+    if (nextBlockTimer) return;
     
     setShowNextBlock(true);
-    setNextBlockTimeLeft(10); // Iniciar con 10 segundos
+    setNextBlockTimeLeft(10);
     
-    // Crear el intervalo para el countdown
     const countdown = () => {
       setNextBlockTimeLeft(prev => {
         const newTime = prev - 1;
         if (newTime <= 0) {
-          // Cuando llega a 0, ocultar y limpiar
           setShowNextBlock(false);
           setNextBlockTimer(null);
           setNextBlockTimeLeft(0);
@@ -355,7 +376,6 @@ function Game() {
       });
     };
     
-    // Iniciar el intervalo que se ejecuta cada segundo
     const intervalId = window.setInterval(countdown, 1000);
     setNextBlockTimer(intervalId);
   }
@@ -384,6 +404,18 @@ function Game() {
           {comboMessage}
         </div>
       )}
+      {blockChangeMessages.map((msg, index) => (
+        <div
+          key={msg.id}
+          className={`block-change-message ${msg.type}`}
+          style={{
+            top: `${20 + (index * 8)}%`, // Apilar mensajes verticalmente
+            animationDelay: `${index * 0.1}s` // Pequeño delay entre animaciones
+          }}
+        >
+          {msg.message}
+        </div>
+      ))}
       
       {/* Contenedor con posición relativa para hints */}
       <div style={{ position: 'relative' }}>
