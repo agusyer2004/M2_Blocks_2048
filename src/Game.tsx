@@ -4,7 +4,6 @@ import Board from './Board';
 import Block from './Block';
 import { delay } from './util';
 import MaxBlockDisplay from './MaxBlockDisplay';
-import HintSystem from './hintSystem'; // 👈 NUEVO IMPORT
 
 export type Grid = (number | "-")[];
 interface EffectTerm extends PrologTerm {
@@ -18,9 +17,16 @@ interface NewBlockTerm extends PrologTerm {
   args: [number];
 }
 
-// 👈 NUEVA INTERFAZ PARA HINTS
-interface PrologInterface {
-  query: (query: string) => Promise<any>;
+// INTERFACES PARA HINTS (anteriormente en HintSystem)
+interface HintInfo {
+  highestBlock: number;
+  comboCount: number;
+  eliminatedBlocks: number[];
+}
+
+interface Hint {
+  column: number;
+  hintInfo: HintInfo;
 }
 
 function Game() {
@@ -37,9 +43,11 @@ function Game() {
   const [comboTimer, setComboTimer] = useState<number | null>(null);
   const [waiting, setWaiting] = useState<boolean>(false);
   
-  // 👈 NUEVOS ESTADOS PARA HINTS
+  // ESTADOS PARA HINTS (anteriormente en HintSystem)
   const [showHints, setShowHints] = useState<boolean>(false);
   const [hintUsed, setHintUsed] = useState<boolean>(false);
+  const [hints, setHints] = useState<Hint[]>([]);
+  const [hintsVisible, setHintsVisible] = useState<boolean>(false);
 
   useEffect(() => {
     connectToPenginesServer();
@@ -63,6 +71,13 @@ function Game() {
     };
   }, [nextBlockTimer, comboTimer]);
 
+  // EFECTO PARA MANEJAR HINTS (anteriormente en HintSystem)
+  useEffect(() => {
+    if (showHints && !waiting && shootBlock && grid) {
+      fetchHints();
+    }
+  }, [showHints]);
+
   async function connectToPenginesServer() {
     setPengine(await PengineClient.create()); 
   }
@@ -78,6 +93,19 @@ function Game() {
     await generateNextBlock(response['Grid']);
   }
 
+  // NUEVA función para verificar si un bloque está en el rango válido
+  async function verifyBlockIsInValidRange(currentGrid: Grid, block: number): Promise<boolean> {
+    try {
+      const gridS = JSON.stringify(currentGrid).replace(/"/g, '');
+      const queryS = `maxBlock(${gridS}, Max), allowed_range(Max, Range), member(${block}, Range)`;
+      const response = await pengine!.query(queryS);
+      return !!response; // Si la query tiene éxito, el bloque está en el rango
+    } catch (error) {
+      console.error('Error verificando rango válido:', error);
+      return false;
+    }
+  }
+
   async function generateNextBlock(currentGrid: Grid) {
     const gridS = JSON.stringify(currentGrid).replace(/"/g, '');
     const queryS = `randomBlock(${gridS}, Block)`;
@@ -85,6 +113,64 @@ function Game() {
     if (response) {
       setNextBlock(response['Block']);
     }
+  }
+
+  // FUNCIÓN PARA OBTENER HINTS (anteriormente en HintSystem)
+  async function fetchHints() {
+    if (!shootBlock || !grid || waiting) return;
+    
+    try {
+      const gridForProlog = grid.map(cell => cell === '-' ? '-' : cell);
+      const gridS = `[${gridForProlog.join(',')}]`;
+      const hintsQuery = `generate_hints(${gridS}, ${shootBlock}, ${numOfColumns}, Hints)`;
+      const result = await pengine!.query(hintsQuery);
+      
+      if (result?.Hints?.length > 0) {
+        const processedHints = result.Hints.map((hint: any) => {
+          if (hint.functor === 'hint' && hint.args?.length === 2) {
+            const column = hint.args[0];
+            const hintInfoArg = hint.args[1];
+            
+            let hintInfo: HintInfo = {
+              highestBlock: shootBlock,
+              comboCount: 0,
+              eliminatedBlocks: []
+            };
+            
+            if (hintInfoArg.functor === 'hint_info' && hintInfoArg.args?.length === 3) {
+              hintInfo = {
+                highestBlock: hintInfoArg.args[0],
+                comboCount: hintInfoArg.args[1],
+                eliminatedBlocks: Array.isArray(hintInfoArg.args[2]) ? hintInfoArg.args[2] : []
+              };
+            }
+            
+            return { column, hintInfo };
+          }
+          return null;
+        }).filter(Boolean);
+        
+        setHints(processedHints);
+        setHintsVisible(true);
+        
+        setTimeout(() => {
+          setHintsVisible(false);
+          setTimeout(() => {
+            setHints([]);
+            handleHintsComplete();
+          }, 300);
+        }, 5000);
+      }
+    } catch {
+      handleHintsComplete();
+    }
+  }
+
+  // FUNCIÓN HELPER PARA COLOR DE HINTS (anteriormente en HintSystem)
+  function getHintColor(comboCount: number) {
+    if (comboCount > 1) return '#f59e0b';
+    if (comboCount > 0) return '#eab308';
+    return '#6b7280';
   }
 
   async function handleLaneClick(lane: number) {
@@ -105,18 +191,36 @@ function Game() {
         showComboMessage(response['ComboCount']);
       }
       
-      // El próximo bloque se convierte en el bloque actual
-      setShootBlock(nextBlock);
-      
       // Obtener la grilla final de los efectos
       const effects = response['Effects'];
       const lastEffect = effects[effects.length - 1];
       const finalGrid = lastEffect.args[0];
       
+      // Verificar si nextBlock está en el rango válido de la grilla final
+      if (nextBlock) {
+        const isNextBlockValid = await verifyBlockIsInValidRange(finalGrid, nextBlock);
+        if (isNextBlockValid) {
+          // El nextBlock es válido, usarlo
+          setShootBlock(nextBlock);
+        } else {
+          // El nextBlock no es válido, generar uno nuevo y usarlo
+          console.log(`NextBlock ${nextBlock} no es válido para la grilla final, generando nuevo...`);
+          const gridS = JSON.stringify(finalGrid).replace(/"/g, '');
+          const queryS = `randomBlock(${gridS}, Block)`;
+          const newBlockResponse = await pengine.query(queryS);
+          if (newBlockResponse && newBlockResponse['Block']) {
+            setShootBlock(newBlockResponse['Block']);
+          } else {
+            // Fallback
+            setShootBlock(2);
+          }
+        }
+      }
+      
       // Generar un nuevo próximo bloque basado en la grilla final
       await generateNextBlock(finalGrid);
       
-      // 👈 NUEVO: Resetear hint usado después de cada jugada
+      // Resetear hint usado después de cada jugada
       setHintUsed(false);
     } else {
       setWaiting(false);
@@ -184,7 +288,7 @@ function Game() {
     }
   }
 
-  // 👈 MODIFICADA: Función del hint como booster de un solo uso
+  // Función del hint como booster de un solo uso
   function handleHintClick() {
     if (waiting || hintUsed) return;
     
@@ -193,27 +297,10 @@ function Game() {
     setShowHints(true);
   }
 
-  // 👈 NUEVA: Función para cuando los hints terminan de mostrarse
+  // Función para cuando los hints terminan de mostrarse
   function handleHintsComplete() {
     setShowHints(false);
   }
-
-  // 👈 NUEVA: Interfaz para comunicación con Prolog para hints
-  const prologInterface: PrologInterface = {
-    query: async (query: string) => {
-      if (!pengine) {
-        throw new Error('Pengine not initialized');
-      }
-      
-      try {
-        const response = await pengine.query(query);
-        return response;
-      } catch (error) {
-        console.error('Error in Prolog query for hints:', error);
-        throw error;
-      }
-    }
-  };
 
   function handleNextBlockClick() {
     if (nextBlockTimer) return; // Si ya hay un timer activo, no hacer nada
@@ -259,7 +346,7 @@ function Game() {
         </div>
       )}
       
-      {/* 👈 MODIFICADO: Contenedor con posición relativa para hints */}
+      {/* Contenedor con posición relativa para hints */}
       <div style={{ position: 'relative' }}>
         <Board
           grid={grid}
@@ -267,18 +354,41 @@ function Game() {
           onLaneClick={handleLaneClick}
         />
         
-        {/* 👈 NUEVO: Sistema de hints superpuesto */}
-        {shootBlock && (
-          <HintSystem
-            grid={grid}
-            currentBlock={shootBlock}
-            numCols={numOfColumns!}
-            prologInterface={prologInterface}
-            showHints={showHints}
-            onHintsComplete={handleHintsComplete}
-            waiting={waiting}
-          />
-        )}
+        {/* SISTEMA DE HINTS INTEGRADO (anteriormente HintSystem) */}
+        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none', zIndex: 100 }}>
+          {hints.map((hint, index) => {
+            const leftPosition = ((hint.column - 1) / numOfColumns!) * 100 + (100 / numOfColumns! / 2);
+            
+            return (
+              <div
+                key={`hint-${hint.column}`}
+                style={{
+                  position: 'absolute',
+                  top: '8px',
+                  left: `${leftPosition}%`,
+                  transform: 'translateX(-50%)',
+                  background: getHintColor(hint.hintInfo.comboCount),
+                  color: 'white',
+                  padding: '6px 8px',
+                  borderRadius: '6px',
+                  fontSize: '12px',
+                  fontWeight: 'bold',
+                  textAlign: 'center',
+                  minWidth: '45px',
+                  opacity: hintsVisible ? 0.9 : 0,
+                  transition: 'all 0.3s ease',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '2px'
+                }}
+              >
+                <div style={{ fontSize: '8px', opacity: 0.8 }}>C{hint.column}</div>
+                <div style={{ fontSize: '16px' }}>{hint.hintInfo.comboCount}</div>
+                <div style={{ fontSize: '10px', opacity: 0.9 }}>{hint.hintInfo.highestBlock}</div>
+              </div>
+            );
+          })}
+        </div>
       </div>
       
       <div className='footer'>
@@ -293,7 +403,7 @@ function Game() {
           )}
         </div>
         <div className='footer-buttons'>
-          {/* 👈 MODIFICADO: Botón hint como booster de un solo uso */}
+          {/* Botón hint como booster de un solo uso */}
           <button 
             className='footer-button'
             onClick={handleHintClick}

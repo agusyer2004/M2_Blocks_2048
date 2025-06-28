@@ -470,14 +470,12 @@ replace_at([H|T], I, X, [H|R]) :-
     I1 is I - 1,
     replace_at(T, I1, X, R).
 
-% last_grid_from_effects(+Effects, -LastGrid)
-% Extrae la grilla del último efecto
+% last_grid_from_effects(+Effects, -LastGrid), Extrae la grilla del último efecto
 last_grid_from_effects([effect(Grid, _)], Grid) :- !.
 last_grid_from_effects([_|Rest], LastGrid) :-
     last_grid_from_effects(Rest, LastGrid).
 
-% eliminate_outdated_blocks(+Grid, +NumCols, -NewGrid, -EliminatedBlocks)
-% Elimina bloques que son menores al primer elemento del allowed_range actual
+% eliminate_outdated_blocks(+Grid, +NumCols, -NewGrid, -EliminatedBlocks), Elimina bloques que son menores al primer elemento del allowed_range actual
 eliminate_outdated_blocks(Grid, _, NewGrid, EliminatedBlocks) :-
     maxBlock(Grid, MaxValue),
     allowed_range(MaxValue, AllowedRange),
@@ -505,10 +503,9 @@ process_elimination_and_combinations(Grid, NumCols, PriorityCol, Effects, ComboC
     eliminate_outdated_blocks(Grid, NumCols, GridAfterElimination, EliminatedBlocks),
     
     (   EliminatedBlocks = [] ->
-        % No hubo eliminaciones, terminar
         Effects = [],
         ComboCount = 0
-    ;   % Hubo eliminaciones, continuar procesando
+    ;   
         apply_upward_gravity(GridAfterElimination, NumCols, GridAfterGravity),
         EliminationEffect = effect(GridAfterElimination, [eliminatedBlocks(EliminatedBlocks)]),
         GravityEffect = effect(GridAfterGravity, []),
@@ -517,22 +514,18 @@ process_elimination_and_combinations(Grid, NumCols, PriorityCol, Effects, ComboC
         process_combinations_with_gravity(GridAfterGravity, NumCols, PriorityCol, NewCombinationEffects, NewComboCount),
         
         (   NewCombinationEffects = [] ->
-            % No hay nuevas combinaciones
             Effects = [EliminationEffect, GravityEffect],
             ComboCount = 0
-        ;   % Hay nuevas combinaciones, obtener la grilla final y continuar recursivamente
+        ;   
             last_grid_from_effects(NewCombinationEffects, FinalGridAfterNewCombinations),
             process_elimination_and_combinations(FinalGridAfterNewCombinations, NumCols, PriorityCol, MoreEliminationEffects, MoreComboCount),
-            
-            % Combinar todos los efectos y sumar combos
             append([EliminationEffect, GravityEffect], NewCombinationEffects, TempEffects),
             append(TempEffects, MoreEliminationEffects, Effects),
             ComboCount is NewComboCount + MoreComboCount
         )
     ).
 
-% generate_hints(+Grid, +Block, +NumCols, -Hints)
-% Genera hints para todas las columnas analizando el resultado de disparar Block en cada una
+% generate_hints(+Grid, +Block, +NumCols, -Hints), Genera hints para todas las columnas analizando el resultado de disparar Block en cada una
 generate_hints(Grid, Block, NumCols, Hints) :-
     findall(hint(Column, hint_info(HighestBlock, ComboCount, EliminatedBlocks)), 
             (between(1, NumCols, Column), 
@@ -541,14 +534,13 @@ generate_hints(Grid, Block, NumCols, Hints) :-
     % Asegurar que tenemos hints para todas las columnas
     ensure_all_columns_have_hints(1, NumCols, Block, AllHints, Hints).
 
-% analyze_column_shot(+Grid, +Block, +Column, +NumCols, -HighestBlock, -ComboCount, -EliminatedBlocks)
-% Analiza el resultado de disparar Block en Column
+% analyze_column_shot(+Grid, +Block, +Column, +NumCols, -HighestBlock, -ComboCount, -EliminatedBlocks), Analiza el resultado de disparar Block en Column
 analyze_column_shot(Grid, Block, Column, NumCols, HighestBlock, ComboCount, EliminatedBlocks) :-
     % Intentar el disparo y capturar cualquier error
     (   catch(
             shoot(Block, Column, Grid, NumCols, Effects, ComboCount),
             Error,
-            (   % Si hay error, log y falla
+            (   % Si hay error
                 format('Error en columna ~w: ~w~n', [Column, Error]),
                 fail
             )
@@ -562,14 +554,13 @@ analyze_column_shot(Grid, Block, Column, NumCols, HighestBlock, ComboCount, Elim
             EliminatedBlocks = ExtractedEliminated
         ;   EliminatedBlocks = []
         )
-    ;   % Si el disparo falló, usar valores por defecto
+    ;   
         HighestBlock = Block,
         ComboCount = 0,
         EliminatedBlocks = []
     ).
 
-% ensure_all_columns_have_hints(+Column, +NumCols, +Block, +CurrentHints, -FinalHints)
-% Asegura que todas las columnas tengan un hint
+% ensure_all_columns_have_hints(+Column, +NumCols, +Block, +CurrentHints, -FinalHints), Asegura que todas las columnas tengan un hint
 ensure_all_columns_have_hints(Column, NumCols, _, Hints, Hints) :-
     Column > NumCols, !.
 ensure_all_columns_have_hints(Column, NumCols, Block, CurrentHints, FinalHints) :-
@@ -584,16 +575,14 @@ ensure_all_columns_have_hints(Column, NumCols, Block, CurrentHints, FinalHints) 
         ensure_all_columns_have_hints(NextColumn, NumCols, Block, [DefaultHint|CurrentHints], FinalHints)
     ).
 
-% extract_highest_block_from_effects(+Effects, -HighestBlock)
-% Extrae el bloque mas alto creado de todos los efectos
+% extract_highest_block_from_effects(+Effects, -HighestBlock), Extrae el bloque mas alto creado de todos los efectos
 extract_highest_block_from_effects([], 0).
 extract_highest_block_from_effects([effect(_, Actions)|RestEffects], HighestBlock) :-
     extract_highest_from_actions(Actions, ActionHighest),
     extract_highest_block_from_effects(RestEffects, RestHighest),
     HighestBlock is max(ActionHighest, RestHighest).
 
-% extract_highest_from_actions(+Actions, -Highest)
-% Extrae el valor mas alto de las acciones newBlock
+% extract_highest_from_actions(+Actions, -Highest), Extrae el valor mas alto de las acciones newBlock
 extract_highest_from_actions([], 0).
 extract_highest_from_actions([newBlock(Value)|Rest], Highest) :-
     extract_highest_from_actions(Rest, RestHighest),
@@ -601,16 +590,14 @@ extract_highest_from_actions([newBlock(Value)|Rest], Highest) :-
 extract_highest_from_actions([_|Rest], Highest) :-
     extract_highest_from_actions(Rest, Highest).
 
-% extract_eliminated_blocks_from_effects(+Effects, -AllEliminated)
-% Extrae todos los bloques eliminados de todos los efectos
+% extract_eliminated_blocks_from_effects(+Effects, -AllEliminated), Extrae todos los bloques eliminados de todos los efectos
 extract_eliminated_blocks_from_effects([], []).
 extract_eliminated_blocks_from_effects([effect(_, Actions)|RestEffects], AllEliminated) :-
     extract_eliminated_from_actions(Actions, ActionEliminated),
     extract_eliminated_blocks_from_effects(RestEffects, RestEliminated),
     append(ActionEliminated, RestEliminated, AllEliminated).
 
-% extract_eliminated_from_actions(+Actions, -Eliminated)
-% Extrae los bloques eliminados de las acciones eliminatedBlocks
+% extract_eliminated_from_actions(+Actions, -Eliminated) , Extrae los bloques eliminados de las acciones eliminatedBlocks
 extract_eliminated_from_actions([], []).
 extract_eliminated_from_actions([eliminatedBlocks(Blocks)|Rest], AllEliminated) :-
     extract_eliminated_from_actions(Rest, RestEliminated),
