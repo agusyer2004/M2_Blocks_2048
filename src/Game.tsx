@@ -54,7 +54,7 @@ function Game() {
   const [showNextBlock, setShowNextBlock] = useState<boolean>(false);
   const [nextBlockTimer, setNextBlockTimer] = useState<number | null>(null);
   const [nextBlockTimeLeft, setNextBlockTimeLeft] = useState<number>(0);
-  const [savedTime, setSavedTime] = useState<number>(0); // NUEVO: tiempo guardado durante pausa
+  const [savedTime, setSavedTime] = useState<number>(0); 
   const [comboMessage, setComboMessage] = useState<string | null>(null);
   const [comboTimer, setComboTimer] = useState<number | null>(null);
   const [waiting, setWaiting] = useState<boolean>(false);
@@ -89,38 +89,28 @@ function Game() {
     };
   }, [nextBlockTimer, comboTimer]);
 
-  // Controlar pausa/reanudación del timer basado en waiting
+  // Controlar pausa/reanudación del timer 
   useEffect(() => {
-    console.log('🔄 useEffect timer - showNextBlock:', showNextBlock, 'waiting:', waiting, 'nextBlockTimer:', nextBlockTimer, 'savedTime:', savedTime);
-    
     if (showNextBlock) { // Solo si Next Block está activo
       if (waiting && nextBlockTimer) {
-        // PAUSAR: Guardar tiempo actual y detener timer
-        console.log('⏸️ PAUSANDO timer en:', nextBlockTimeLeft);
+        // PAUSAR=Guardar tiempo actual y detener timer
         setSavedTime(nextBlockTimeLeft);
         window.clearInterval(nextBlockTimer);
         setNextBlockTimer(null);
       } else if (!waiting && !nextBlockTimer && savedTime > 0) {
-        // REANUDAR: Continuar desde tiempo guardado
-        console.log('▶️ REANUDANDO timer desde:', savedTime);
+        // REANUDAR
         startTimerFromSavedTime(savedTime);
       }
     }
   }, [waiting, showNextBlock]);
 
   function startTimerFromSavedTime(timeToStart: number) {
-    console.log('🚀 startTimerFromSavedTime con tiempo:', timeToStart);
-    console.log('🚀 Estado actual nextBlockTimer:', nextBlockTimer);
-    console.log('🚀 Estado actual comboTimer:', comboTimer);
-    
     setNextBlockTimeLeft(timeToStart);
     
     const countdown = () => {
       setNextBlockTimeLeft(prev => {
         const newTime = prev - 1;
-        console.log('🚀 Timer Next Block contando:', newTime);
         if (newTime <= 0) {
-          console.log('🚀 Timer Next Block terminado');
           setShowNextBlock(false);
           setNextBlockTimer(null);
           setNextBlockTimeLeft(0);
@@ -132,7 +122,6 @@ function Game() {
     };
     
     const nextBlockIntervalId = window.setInterval(countdown, 1000);
-    console.log('🚀 Nuevo nextBlockTimer ID:', nextBlockIntervalId);
     setNextBlockTimer(nextBlockIntervalId);
   }
 
@@ -223,8 +212,7 @@ function Game() {
                 comboCount: hintInfoArg.args[1],
                 eliminatedBlocks: Array.isArray(hintInfoArg.args[2]) ? hintInfoArg.args[2] : []
               };
-            }
-            
+            }  
             return { column, hintInfo };
           }
           return null;
@@ -253,35 +241,29 @@ function Game() {
   }
 
   async function handleLaneClick(lane: number) {
-    if (waiting) {
+    if (waiting) 
       return;
-    }
-  
-    // PAUSAR TIMER: waiting = true activará el useEffect que guarda el tiempo
-    setWaiting(true);
-    
+    // PAUSAR TIMER
+    setWaiting(true);  
+    // Ejecuta la jugada en Prolog y obtiene los efectos y combos
     const gridS = JSON.stringify(grid).replace(/"/g, '');
     const queryS = `shoot(${shootBlock}, ${lane}, ${gridS}, ${numOfColumns}, Effects, ComboCount)`;
-    
     const response = await pengine.query(queryS);    
     if (response) {      
       await animateEffect(response['Effects']);
       
-      // Mostrar mensaje de combo SOLO UNA VEZ al final de todas las animaciones
+      // Mostrar mensaje de combo al final de todas las animaciones
       if (response['ComboCount'] && response['ComboCount'] > 0) {
         showComboMessage(response['ComboCount']);
       }
-      
       const effects = response['Effects'];
       const lastEffect = effects[effects.length - 1];
       const finalGrid = lastEffect.args[0];
-      
       if (nextBlock) {
         const isNextBlockValid = await verifyBlockIsInValidRange(finalGrid, nextBlock);
         if (isNextBlockValid) {
           setShootBlock(nextBlock);
         } else {
-          console.log(`NextBlock ${nextBlock} no es válido para la grilla final, generando nuevo...`);
           const gridS = JSON.stringify(finalGrid).replace(/"/g, '');
           const queryS = `randomBlock(${gridS}, Block)`;
           const newBlockResponse = await pengine.query(queryS);
@@ -291,13 +273,11 @@ function Game() {
             setShootBlock(2);
           }
         }
-      }
-      
+      }   
       await generateNextBlock(finalGrid);
       setHintUsed(false);
     }
-    
-    // REANUDAR TIMER: waiting = false activará el useEffect que reanuda desde tiempo guardado
+    // REANUDAR TIMER
     setWaiting(false);
   }
   
@@ -319,20 +299,16 @@ function Game() {
           break;
         case 'combo':
           const comboCount = args[0];
-          console.log(`¡${comboCount} combinaciones en este paso!`);
           break;
         case 'eliminatedBlocks':
           const eliminatedBlocks = args[0];
-          console.log(`Bloques eliminados de la grilla: ${eliminatedBlocks.join(', ')}`);
           break;
         case 'blockRemoved':
           const removedBlock = args[0];
-          console.log(`🔴 Bloque ${removedBlock} eliminado del rango de disparo`);
           addBlockChangeMessage(`Bloque ${removedBlock} eliminado del rango`, 'removed');
           break;
         case 'blockAdded':
           const addedBlock = args[0];
-          console.log(`🟢 Nuevo bloque ${addedBlock} añadido al rango de disparo`);
           addBlockChangeMessage(`¡Nuevo bloque ${addedBlock} disponible!`, 'added');
           break;
         default:
@@ -367,24 +343,16 @@ function Game() {
   
 
   async function showComboMessage(comboCount: number) {
-    console.log('🎯 showComboMessage llamada con:', comboCount);
-    console.log('🎯 Estado actual comboTimer:', comboTimer);
-    console.log('🎯 Estado actual nextBlockTimer:', nextBlockTimer);
-    
-    // Limpiar timer de combo anterior (NO tocar nextBlockTimer)
+    // Limpiar timer de combo anterior 
     if (comboTimer) {
-      console.log('🎯 Limpiando comboTimer anterior');
       window.clearTimeout(comboTimer);
       setComboTimer(null);
     }
 
     if (comboCount > 1) {
       const message = `¡${comboCount} COMBINACIONES!`;
-      console.log('🎯 Mostrando mensaje:', message);
       setComboMessage(message);
-
-      await delay(2000);
-      console.log('🎯 Limpiando mensaje de combo después de 2s');
+      await delay(2000);;
       setComboMessage(null);
       setComboTimer(null);
     }
@@ -392,8 +360,6 @@ function Game() {
 
   function handleHintClick() {
     if (waiting || hintUsed) return;
-    
-    console.log('Activando hint booster...');
     setHintUsed(true);
     setShowHints(true);
   }
@@ -409,7 +375,7 @@ function Game() {
     setNextBlockTimeLeft(10);
     setSavedTime(10); // Guardar tiempo inicial
     
-    const countdown = () => {
+    let countdown = () => {
       setNextBlockTimeLeft(prev => {
         const newTime = prev - 1;
         if (newTime <= 0) {
@@ -436,7 +402,8 @@ function Game() {
       <div className="header">
         <div className="score">{score}</div>
         
-        {/* Mostrar bloque máximo */}
+        {// Mostrar bloque máximo 
+        }
         {maxValue > 0 && (
           <div className="max-block-display">
             <span className="max-block-label">Bloque máximo:</span>
@@ -445,7 +412,8 @@ function Game() {
         )}
       </div>
       
-      {/* Mensajes de combo */}
+      {// Mensajes de combo 
+      }
       {comboMessage && (
         <div className="combo-message">
           {comboMessage}
@@ -464,7 +432,8 @@ function Game() {
         </div>
       ))}
       
-      {/* Board con hints overlay */}
+      {//Board con hints overlay 
+      }
       <div style={{ position: 'relative' }}>
         <Board
           grid={grid}
@@ -521,7 +490,8 @@ function Game() {
           )}
         </div>
         <div className='footer-buttons'>
-          {/* Botón Hint */}
+          {// Botón Hint 
+          }
           <button 
             className='footer-button'
             onClick={handleHintClick}
@@ -536,11 +506,12 @@ function Game() {
             {hintUsed ? '👁️ Usado' : (showHints ? '👁️ Mostrando...' : '👁️ Hint')}
           </button>
           
-          {/* Botón Next Block que NO se puede presionar mientras esté activo */}
+          {// Botón Next Block que no se puede presionar mientras esté activo 
+          }
           <button 
             className='footer-button'
             onClick={handleNextBlockClick}
-            disabled={showNextBlock} // Deshabilitado mientras Next Block esté activo
+            disabled={showNextBlock} // Deshabilitado mientras Next Block este activo
             style={{ 
               backgroundColor: showNextBlock ? 'rgb(60, 60, 60)' : 'rgb(28 28 30)',
               borderColor: showNextBlock ? '#666' : 'purple',
