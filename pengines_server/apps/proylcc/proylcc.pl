@@ -38,6 +38,20 @@ calculate_dynamic_range(Max, CurrentThreshold, CurrentRange, FinalRange) :-
         FinalRange = CurrentRange
     ).
 
+elimination_threshold(1024, 2) :- !.
+elimination_threshold(2048, 4) :- !.
+elimination_threshold(4096, 8) :- !.
+elimination_threshold(8192, 8) :- !.
+elimination_threshold(16384, 16) :- !.
+
+% elimination_threshold(+MaxBlock, -BlockToEliminate)
+elimination_threshold(MaxBlock, BlockToEliminate) :-
+    MaxBlock >= 16384, !,
+    BlockToEliminate is MaxBlock // 1024.
+
+
+elimination_threshold(_, 0).
+
 %maxBlock(+Grid, -Max)
 maxBlock(List, Max) :-
     exclude(=( - ), List, OnlyNumbers),
@@ -251,8 +265,6 @@ check_position(Grid, Row, Col, NumCols, Num) :-
     index(Grid, Row, Col, NumCols, Index),
     nth0(Index, Grid, Num).
 
-% Resto de predicados mantenidos por brevedad pero optimizados internamente...
-
 % remove_overlapping_patterns_by_priority(+Patterns, -ValidPatterns)
 remove_overlapping_patterns_by_priority(Patterns, ValidPatterns) :-
     separate_patterns_by_type(Patterns, TPatterns, LPatterns, VPatterns, HPatterns),
@@ -393,17 +405,24 @@ last_grid_from_effects([effect(Grid, _)], Grid) :- !.
 last_grid_from_effects([_|Rest], LastGrid) :-
     last_grid_from_effects(Rest, LastGrid).
 
-% eliminate_outdated_blocks(+Grid, +NumCols, -NewGrid, -EliminatedBlocks)
+% eliminate_outdated_blocks(+Grid, +NumCols, -NewGrid, -EliminatedBlocks) - VERSIÓN CORREGIDA
 eliminate_outdated_blocks(Grid, _, NewGrid, EliminatedBlocks) :-
     maxBlock(Grid, MaxValue),
-    allowed_range(MaxValue, AllowedRange),
-    AllowedRange = [MinAllowed|_],
+    elimination_threshold(MaxValue, BlockToEliminate),
     
-    % Encontrar bloques que están DEBAJO del rango minimo permitido
-    findall(Block, (member(Block, Grid), Block \= '-', Block < MinAllowed), EliminatedBlocksTemp),
-    sort(EliminatedBlocksTemp, EliminatedBlocks),
-    
-    replace_eliminated_blocks(Grid, EliminatedBlocks, NewGrid).
+    (   BlockToEliminate > 0 ->
+        % Verificar si realmente hay bloques de ese valor para eliminar
+        (   member(BlockToEliminate, Grid) ->
+            EliminatedBlocks = [BlockToEliminate],
+            replace_eliminated_blocks(Grid, EliminatedBlocks, NewGrid)
+        ;   % No hay bloques de ese valor en la grilla
+            EliminatedBlocks = [],
+            NewGrid = Grid
+        )
+    ;   % No hemos alcanzado ningún hito de eliminación
+        EliminatedBlocks = [],
+        NewGrid = Grid
+    ).
 
 % replace_eliminated_blocks(+Grid, +EliminatedBlocks, -NewGrid)
 replace_eliminated_blocks([], _, []).
