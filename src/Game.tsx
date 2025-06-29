@@ -61,9 +61,9 @@ function Game() {
   const [blockChangeMessages, setBlockChangeMessages] = useState<BlockChangeMessage[]>([]);
   const [blockChangeTimer, setBlockChangeTimer] = useState<number | null>(null);
   const [showHints, setShowHints] = useState<boolean>(false);
-  const [hintUsed, setHintUsed] = useState<boolean>(false);
   const [hints, setHints] = useState<Hint[]>([]);
   const [hintsVisible, setHintsVisible] = useState<boolean>(false);
+  const [hintsActive, setHintsActive] = useState<boolean>(false);
   const [maxValue, setMaxValue] = useState<number>(0);
   const [eliminatedMessage, setEliminatedMessage] = useState<string | null>(null);
   const [eliminatedTimer, setEliminatedTimer] = useState<number | null>(null);
@@ -186,9 +186,11 @@ function Game() {
   }
 
   async function fetchHints() {
-    if (!shootBlock || !grid || waiting) return;
+    if (!shootBlock || !grid || waiting || hintsActive) return;
     
     try {
+      setHintsActive(true);
+      
       const gridForProlog = grid.map(cell => cell === '-' ? '-' : cell);
       const gridS = `[${gridForProlog.join(',')}]`;
       const hintsQuery = `generate_hints(${gridS}, ${shootBlock}, ${numOfColumns}, Hints)`;
@@ -228,6 +230,8 @@ function Game() {
             handleHintsComplete();
           }, 300);
         }, 5000);
+      } else {
+        handleHintsComplete();
       }
     } catch {
       handleHintsComplete();
@@ -275,7 +279,6 @@ function Game() {
         }
       }   
       await generateNextBlock(finalGrid);
-      setHintUsed(false);
     }
     // REANUDAR TIMER
     setWaiting(false);
@@ -359,13 +362,13 @@ function Game() {
   }
 
   function handleHintClick() {
-    if (waiting || hintUsed) return;
-    setHintUsed(true);
+    if (waiting || hintsActive) return;
     setShowHints(true);
   }
 
   function handleHintsComplete() {
     setShowHints(false);
+    setHintsActive(false);
   }
 
   function handleNextBlockClick() {
@@ -495,15 +498,15 @@ function Game() {
           <button 
             className='footer-button'
             onClick={handleHintClick}
-            disabled={waiting || hintUsed}
+            disabled={waiting || hintsActive}
             style={{ 
-              backgroundColor: hintUsed ? 'rgb(60, 60, 60)' : (showHints ? 'rgb(147, 51, 234)' : 'rgb(28 28 30)'),
-              borderColor: hintUsed ? '#666' : (showHints ? '#a855f7' : 'purple'),
-              opacity: (waiting || hintUsed) ? 0.6 : 1,
-              cursor: (waiting || hintUsed) ? 'not-allowed' : 'pointer'
+              backgroundColor: hintsActive ? 'rgb(60, 60, 60)' : (showHints ? 'rgb(147, 51, 234)' : 'rgb(28 28 30)'),
+              borderColor: hintsActive ? '#666' : (showHints ? '#a855f7' : 'purple'),
+              opacity: (waiting || hintsActive) ? 0.6 : 1,
+              cursor: (waiting || hintsActive) ? 'not-allowed' : 'pointer'
             }}
           >
-            {hintUsed ? '👁️ Usado' : (showHints ? '👁️ Mostrando...' : '👁️ Hint')}
+            {hintsActive ? '👁️ Mostrando...' : '👁️ Hint'}
           </button>
           
           {// Botón Next Block que no se puede presionar mientras esté activo 
