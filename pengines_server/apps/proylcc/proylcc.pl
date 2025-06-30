@@ -359,7 +359,7 @@ calculate_new_position(horizontal_line(_, Positions), _, PriorityCol, Row, NewCo
     ;   NewCol is (FirstCol + LastCol) // 2
     ).
 
-calculate_new_position(vertical_line(_, Positions), _, PriorityCol, NewRow, Col, PriorityCol) :-
+calculate_new_position(vertical_line(_, Positions), _, PriorityCol, NewRow, Col, Col) :-
     Positions = [[FirstRow, Col]|_],
     last(Positions, [LastRow, _]),
     NewRow is (FirstRow + LastRow) // 2.
