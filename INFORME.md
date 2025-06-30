@@ -59,7 +59,7 @@ Se utiliza una lista de patrones válidos, ya que hay casos donde puede haber m�
 
 Una vez se conocen los patrones válidos, la longitud de la lista representa la cantidad de combos que se van a producir en esa iteración.
 
-El paso siguiente es procesar las combinaciones. Este paso recibe la lista de patrones con sus posiciones y procesa uno por uno, modificando la grilla con el bloque resultante de cada combinación reemplazando los patrones, hasta tener la grilla con todas las combinaciones realizadas. Durante este paso se utiliza una columna de prioridad, la cual es determinada al momento de seleccionar la columna en la que se realiza el disparo. Esta columna decide donde va a ser colocado el bloque resultante de un patrón.
+El paso siguiente es procesar las combinaciones. Este paso recibe la lista de patrones con sus posiciones y procesa uno por uno, modificando la grilla con el bloque resultante de cada combinación reemplazando los patrones, hasta tener la grilla con todas las combinaciones realizadas. Durante este proceso se mantiene una columna de prioridad (inicialmente la columna de disparo), que determina la ubicación del nuevo bloque. Esta columna de prioridad se actualiza cuando hay una combinación vertical, dirigiendo la colocación de los bloques nuevos a la columna que realizó la última combinación vertical.
 
 Una vez realizadas las combinaciones, se aplica la gravedad con apply_upward_gravity, que toma la grilla resultante de las combinaciones, procesa cada columna, extrae sólo los valores numéricos (filtrando los espacios vacíos "-") y los posiciona al principio de su columna, dejando los espacios vacíos al final de cada columna. De esta manera simula una "gravedad invertida".
 
