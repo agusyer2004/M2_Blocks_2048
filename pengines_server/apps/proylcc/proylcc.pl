@@ -61,31 +61,22 @@ maxBlock(List, Max) :-
 
 %shoot(+Block, +Column, +Grid, +NumOfColumns, -Effects, -ComboCount). 
 shoot(Number, ColumnIndex, Grid, NumCols, Effects, ComboCount) :-
-    % Capturar el rango ANTES del disparo
+    % Capturar el rango antes del disparo
     maxBlock(Grid, OldMax),
     allowed_range(OldMax, OldRange),
-    
-    % Proceso normal de disparo
     insert_number(Grid, ColumnIndex, NumCols, Number, GridAfterInsert, _),
     EffectsStep1 = effect(GridAfterInsert, []),
     process_combinations_with_gravity(GridAfterInsert, NumCols, ColumnIndex, CombinationEffects, CombinationCombo),
     last_grid_from_effects([EffectsStep1|CombinationEffects], FinalGrid),
-    
     % Proceso normal de eliminaciones
     process_elimination_and_combinations(FinalGrid, NumCols, ColumnIndex, EliminationEffects, EliminationCombo),
-    
-    % Obtener la grilla final después de todas las eliminaciones
     (   EliminationEffects = [] ->
         FinalGridAfterEliminations = FinalGrid
     ;   last_grid_from_effects(EliminationEffects, FinalGridAfterEliminations)
     ),
-    
-    % Detectar cambios en el rango DESPUÉS de las eliminaciones
     maxBlock(FinalGridAfterEliminations, NewMax),
     allowed_range(NewMax, NewRange),
     detect_range_changes_and_create_notifications(OldRange, NewRange, EliminationEffects, FinalEliminationEffects),
-    
-    % Combinar todos los efectos
     ComboCount is CombinationCombo + EliminationCombo,
     append([EffectsStep1], CombinationEffects, TempEffects),
     append(TempEffects, FinalEliminationEffects, Effects).
@@ -469,11 +460,7 @@ generate_hints(Grid, Block, NumCols, Hints) :-
 
 % analyze_column_shot(+Grid, +Block, +Column, +NumCols, -HighestBlock, -ComboCount, -EliminatedBlocks)
 analyze_column_shot(Grid, Block, Column, NumCols, HighestBlock, ComboCount, EliminatedBlocks) :-
-    (   catch(
-            shoot(Block, Column, Grid, NumCols, Effects, ComboCount),
-            Error,
-            (format('Error en columna ~w: ~w~n', [Column, Error]), fail)
-        ) ->
+    (   shoot(Block, Column, Grid, NumCols, Effects, ComboCount) ->
         (   extract_highest_block_from_effects(Effects, ExtractedHighest) ->
             HighestBlock = ExtractedHighest
         ;   HighestBlock = Block
