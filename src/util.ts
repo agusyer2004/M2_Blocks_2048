@@ -1,4 +1,4 @@
-export function numberToColor(num: number) {
+export function numberToColor(num: number) { //Para el color de los bloques
     switch (num) {
         case 2: return "#0083bb";
         case 4: return "#fc7f40";
@@ -18,7 +18,7 @@ export function numberToColor(num: number) {
     }
 }
 
-export function numberToBorderColor(num: number) {
+export function numberToBorderColor(num: number) { //Para el borde de los bloques
     switch (num) {
         case 2: return "#005580";   
         case 4: return "#cc5520";   

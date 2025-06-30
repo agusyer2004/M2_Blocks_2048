@@ -436,7 +436,7 @@ function Game() {
         </div>
       ))}
       
-      {/* Board con hints overlay */}
+      {/* Board con hints */}
       <div className="board-container">
         <Board
           grid={grid}
@@ -444,7 +444,7 @@ function Game() {
           onLaneClick={handleLaneClick}
         />
         
-        {/* Hints overlay */}
+        {/* Hints */}
         <div className="hints-overlay">
           {hints.map((hint, index) => {
             const leftPosition = ((hint.column - 1) / numOfColumns!) * 100 + (100 / numOfColumns! / 2);

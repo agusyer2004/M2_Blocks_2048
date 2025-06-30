@@ -81,7 +81,7 @@ shoot(Number, ColumnIndex, Grid, NumCols, Effects, ComboCount) :-
     append([EffectsStep1], CombinationEffects, TempEffects),
     append(TempEffects, FinalEliminationEffects, Effects).
 
-% inserta el numero en la grilla
+% inserta el numero en la grilla insert_number(+GrillaIn, +Fila, +Columna, +Numero, -GrillaOut, -RowIndex)
 insert_number(Grid, Column, NumCols, Num, NewGrid, RowIndex) :-
     find_insert_row(Grid, Column, NumCols, 1, RowIndex),
     index(Grid, RowIndex, Column, NumCols, Index),
@@ -95,7 +95,7 @@ find_insert_row(Grid, Column, NumCols, Row, ResultRow) :-
     Row1 is Row + 1,
     find_insert_row(Grid, Column, NumCols, Row1, ResultRow).
 
-% aplica gravedad hacia arriba - Versión optimizada
+% aplica gravedad hacia arriba 
 apply_upward_gravity(Grid, NumCols, NewGrid) :-
     length(Grid, GridLength),
     NumRows is GridLength // NumCols,
@@ -135,12 +135,9 @@ process_combinations_with_gravity(Grid, NumCols, PriorityCol, Effects, ComboCoun
     find_all_valid_patterns(Grid, NumCols, Patterns),
     Patterns \= [],
     !,
-    length(Patterns, CurrentCombo),
-    
+    length(Patterns, CurrentCombo),    
     process_all_patterns_simultaneously(Grid, Patterns, NumCols, PriorityCol, GridAfterPatterns, TotalNewValue, UpdatedPriorityCol),
     apply_upward_gravity(GridAfterPatterns, NumCols, GridAfterGravity),
-    
-    % Solo crear efecto de gravedad si realmente cambió algo
     (   GridAfterPatterns == GridAfterGravity ->
         CombinationEffect = effect(GridAfterGravity, [newBlock(TotalNewValue), combo(CurrentCombo)]),
         process_combinations_with_gravity(GridAfterGravity, NumCols, UpdatedPriorityCol, RestEffects, RestCombo),
@@ -204,7 +201,7 @@ l_shape_config([[0, -1], [1, 0]]).  % L hacia izquierda y abajo
 l_shape_config([[0, 1], [-1, 0]]).  % L hacia derecha y arriba
 l_shape_config([[0, -1], [-1, 0]]). % L hacia izquierda y arriba
 
-% Verificadores de patrones unificados
+% Verificadores de patrones 
 check_t_pattern(Grid, Row, Col, NumCols, Num, Config, Positions) :-
     forall(member([DR, DC], Config), 
            (NewRow is Row + DR, NewCol is Col + DC, 
@@ -224,12 +221,12 @@ check_relative_position(Grid, Row, Col, NumCols, Num, [DR, DC]) :-
     NewCol is Col + DC,
     check_position(Grid, NewRow, NewCol, NumCols, Num).
 
-% find_line_extent unificado para líneas horizontales y verticales
+
 find_line_extent(Grid, Row, Col, NumCols, Num, Direction, Start, End) :-
     find_extent(Grid, Row, Col, NumCols, Num, Direction, backward, Start),
     find_extent(Grid, Row, Col, NumCols, Num, Direction, forward, End).
 
-% find_extent unificado
+
 find_extent(Grid, Row, Col, NumCols, Num, vertical, backward, Start) :-
     find_extent_recursive(Grid, Row, Col, NumCols, Num, -1, 0, Start).
 find_extent(Grid, Row, Col, NumCols, Num, vertical, forward, End) :-
@@ -410,7 +407,7 @@ eliminate_outdated_blocks(Grid, _, NewGrid, EliminatedBlocks) :-
             EliminatedBlocks = [],
             NewGrid = Grid
         )
-    ;   % No hemos alcanzado ningún hito de eliminación
+    ;   
         EliminatedBlocks = [],
         NewGrid = Grid
     ).
@@ -529,7 +526,7 @@ detect_range_changes_and_create_notifications(OldRange, NewRange, EliminationEff
         FinalEffects = EliminationEffects
     ).
 
-% ranges_are_different(+Range1, +Range2) - Optimizado
+% ranges_are_different(+Range1, +Range2)
 ranges_are_different(Range1, Range2) :-
     \+ (length(Range1, Len1), length(Range2, Len2), Len1 = Len2,
         forall(member(X, Range1), member(X, Range2)),
@@ -566,7 +563,7 @@ add_range_notifications_to_effects([LastEffect|RestEffects], RemovedBlock, Added
 add_range_notifications_to_effects([Effect|RestEffects], RemovedBlock, AddedBlock, [Effect|FinalRestEffects]) :-
     add_range_notifications_to_effects(RestEffects, RemovedBlock, AddedBlock, FinalRestEffects).
 
-% create_range_notification_actions(+RemovedBlock, +AddedBlock, -Actions) - Simplificado
+% create_range_notification_actions(+RemovedBlock, +AddedBlock, -Actions) 
 create_range_notification_actions(RemovedBlock, AddedBlock, Actions) :-
     (   RemovedBlock \= none -> RemovedAction = [blockRemoved(RemovedBlock)] ; RemovedAction = [] ),
     (   AddedBlock \= none -> AddedAction = [blockAdded(AddedBlock)] ; AddedAction = [] ),
