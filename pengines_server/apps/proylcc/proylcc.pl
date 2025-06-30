@@ -438,7 +438,7 @@ process_elimination_and_combinations(Grid, NumCols, PriorityCol, Effects, ComboC
     eliminate_outdated_blocks(Grid, NumCols, GridAfterElimination, EliminatedBlocks),
     
     (   EliminatedBlocks = [] ->
-        Effects = [],
+        Effects = [effect(Grid, [])],
         ComboCount = 0
     ;   
         apply_upward_gravity(GridAfterElimination, NumCols, GridAfterGravity),
