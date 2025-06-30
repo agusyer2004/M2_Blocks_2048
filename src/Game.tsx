@@ -3,6 +3,8 @@ import PengineClient, { PrologTerm } from './PengineClient';
 import Board from './Board';
 import Block from './Block';
 import { delay } from './util';
+import './index.css';
+
 
 export type Grid = (number | "-")[];
 interface EffectTerm extends PrologTerm {
@@ -405,8 +407,7 @@ function Game() {
       <div className="header">
         <div className="score">{score}</div>
         
-        {// Mostrar bloque máximo 
-        }
+        {/* Mostrar bloque máximo */}
         {maxValue > 0 && (
           <div className="max-block-display">
             <span className="max-block-label">Bloque máximo:</span>
@@ -415,13 +416,13 @@ function Game() {
         )}
       </div>
       
-      {// Mensajes de combo 
-      }
+      {/* Mensajes de combo */}
       {comboMessage && (
         <div className="combo-message">
           {comboMessage}
         </div>
       )}
+      
       {blockChangeMessages.map((msg, index) => (
         <div
           key={msg.id}
@@ -435,9 +436,8 @@ function Game() {
         </div>
       ))}
       
-      {//Board con hints overlay 
-      }
-      <div style={{ position: 'relative' }}>
+      {/* Board con hints overlay */}
+      <div className="board-container">
         <Board
           grid={grid}
           numOfColumns={numOfColumns!}
@@ -445,36 +445,22 @@ function Game() {
         />
         
         {/* Hints overlay */}
-        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none', zIndex: 100 }}>
+        <div className="hints-overlay">
           {hints.map((hint, index) => {
             const leftPosition = ((hint.column - 1) / numOfColumns!) * 100 + (100 / numOfColumns! / 2);
             
             return (
               <div
                 key={`hint-${hint.column}`}
+                className={`hint-card ${hintsVisible ? 'hint-visible' : 'hint-hidden'}`}
                 style={{
-                  position: 'absolute',
-                  top: '8px',
                   left: `${leftPosition}%`,
-                  transform: 'translateX(-50%)',
-                  background: getHintColor(hint.hintInfo.comboCount),
-                  color: 'white',
-                  padding: '6px 8px',
-                  borderRadius: '6px',
-                  fontSize: '12px',
-                  fontWeight: 'bold',
-                  textAlign: 'center',
-                  minWidth: '45px',
-                  opacity: hintsVisible ? 0.9 : 0,
-                  transition: 'all 0.3s ease',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '2px'
+                  backgroundColor: getHintColor(hint.hintInfo.comboCount)
                 }}
               >
-                <div style={{ fontSize: '8px', opacity: 0.8 }}>C{hint.column}</div>
-                <div style={{ fontSize: '16px' }}>{hint.hintInfo.comboCount}</div>
-                <div style={{ fontSize: '10px', opacity: 0.9 }}>{hint.hintInfo.highestBlock}</div>
+                <div className="hint-column">C{hint.column}</div>
+                <div className="hint-combo">{hint.hintInfo.comboCount}</div>
+                <div className="hint-block">{hint.hintInfo.highestBlock}</div>
               </div>
             );
           })}
@@ -482,7 +468,7 @@ function Game() {
       </div>
       
       <div className='footer'>
-        <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
+        <div className="footer-blocks">
           <div className='blockShoot'>
             <Block value={shootBlock!} position={[0, 0]} />
           </div>
@@ -492,35 +478,22 @@ function Game() {
             </div>
           )}
         </div>
+        
         <div className='footer-buttons'>
-          {// Botón Hint 
-          }
+          {/* Botón Hint */}
           <button 
-            className='footer-button'
+            className={`footer-button hint-button ${hintsActive ? 'disabled' : ''} ${showHints ? 'active' : ''}`}
             onClick={handleHintClick}
             disabled={waiting || hintsActive}
-            style={{ 
-              backgroundColor: hintsActive ? 'rgb(60, 60, 60)' : (showHints ? 'rgb(147, 51, 234)' : 'rgb(28 28 30)'),
-              borderColor: hintsActive ? '#666' : (showHints ? '#a855f7' : 'purple'),
-              opacity: (waiting || hintsActive) ? 0.6 : 1,
-              cursor: (waiting || hintsActive) ? 'not-allowed' : 'pointer'
-            }}
           >
             {hintsActive ? '👁️ Mostrando...' : '👁️ Hint'}
           </button>
           
-          {// Botón Next Block que no se puede presionar mientras esté activo 
-          }
+          {/* Botón Next Block */}
           <button 
-            className='footer-button'
+            className={`footer-button next-block-button ${showNextBlock ? 'disabled' : ''}`}
             onClick={handleNextBlockClick}
-            disabled={showNextBlock} // Deshabilitado mientras Next Block este activo
-            style={{ 
-              backgroundColor: showNextBlock ? 'rgb(60, 60, 60)' : 'rgb(28 28 30)',
-              borderColor: showNextBlock ? '#666' : 'purple',
-              cursor: showNextBlock ? 'not-allowed' : 'pointer',
-              opacity: showNextBlock ? 0.6 : 1
-            }}
+            disabled={showNextBlock}
           >
             {showNextBlock ? 
               `❓ Next Block (${nextBlockTimeLeft}s${waiting ? ' ⏸️' : ''})` : 
